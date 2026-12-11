@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="ocean">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1982FF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بانکدونی">
+<title>بانکدونی</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="lock">
+
+<div id="bg" aria-hidden="true">
+  <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+</div>
+
+<!-- صفحه قفل -->
+<section id="lock" class="screen" aria-label="صفحه قفل">
+  <div class="lock-inner">
+    <div class="lock-logo"><img id="lockLogo" alt="" width="110"></div>
+    <h1 class="lock-title">بانکدونی</h1>
+    <p class="lock-sub" id="lockSub"></p>
+    <div id="lockPad"></div>
+    <p class="lock-msg" id="lockMsg" role="status"></p>
+    <button class="linkbtn" id="forgot" type="button">رمز رو فراموش کردم</button>
+  </div>
+</section>
+
+<!-- برنامه اصلی -->
+<section id="home" class="screen" aria-label="برنامه">
+  <header class="topbar glass">
+    <img id="tbLogo" alt="" width="30" height="30">
+    <div class="tb-text">
+      <div class="tb-title" id="tbTitle">بانکدونی</div>
+      <div class="tb-sub" id="tbSub"></div>
+    </div>
+    <button class="ico glass-btn" id="lockNow" type="button" aria-label="قفل کردن برنامه"></button>
+  </header>
+
+  <main id="view-cards" class="view scroll active">
+    <div class="search-wrap" id="searchWrap" hidden>
+      <div class="search glass"><span id="searchIc"></span><input id="search" type="search" placeholder="جستجوی بانک یا نام" autocomplete="off"></div>
+    </div>
+    <div id="cardList"></div>
+  </main>
+
+  <main id="view-settings" class="view scroll"></main>
+
+  <nav class="tabbar glass" aria-label="منوی اصلی">
+    <button class="tab active" data-view="cards" type="button"><span class="tic" data-ic="cards"></span><span>کارت‌ها</span></button>
+    <button class="fab" id="fab" type="button" aria-label="افزودن کارت"></button>
+    <button class="tab" data-view="settings" type="button"><span class="tic" data-ic="settings"></span><span>تنظیمات</span></button>
+  </nav>
+</section>
+
+<!-- برگه افزودن / ویرایش -->
+<div class="layer" id="layerAdd">
+  <div class="scrim" data-close></div>
+  <div class="panel"><div class="grab"></div><div id="addBody"></div></div>
+</div>
+
+<!-- برگه جزئیات کارت -->
+<div class="layer" id="layerDetail">
+  <div class="scrim" data-close></div>
+  <div class="panel"><div class="grab"></div><div id="detailBody"></div></div>
+</div>
+
+<!-- برگه اشتراک‌گذاری -->
+<div class="layer top" id="layerShare">
+  <div class="scrim" data-close></div>
+  <div class="panel"><div class="grab"></div><div id="shareBody"></div></div>
+</div>
+
+<!-- انتخاب بانک -->
+<div class="layer top" id="layerBank">
+  <div class="scrim" data-close></div>
+  <div class="panel tall"><div class="grab"></div><div id="bankBody"></div></div>
+</div>
+
+<!-- پیام تأیید -->
+<div class="layer top2" id="layerConfirm">
+  <div class="scrim" data-close></div>
+  <div class="panel"><div class="grab"></div><div id="confirmBody"></div></div>
+</div>
+
+<!-- ورود رمز (تغییر رمز / بازیابی پشتیبان) -->
+<div class="layer full" id="layerPin">
+  <div class="scrim"></div>
+  <div class="pin-card">
+    <button class="ico glass-btn pin-close" id="pinCancel" type="button" aria-label="بستن"></button>
+    <img id="pinLogo" alt="" width="64">
+    <h2 id="pinTitle"></h2>
+    <p class="lock-sub" id="pinSub"></p>
+    <div id="pinPad"></div>
+    <p class="lock-msg" id="pinMsg" role="status"></p>
+  </div>
+</div>
+
+<input type="file" id="fileIn" accept="application/json,.json" hidden>
+<div id="toast" class="toast glass" role="status" aria-live="polite"></div>
+
+<script src="banks.js" defer></script>
+<script src="logos.js" defer></script>
+<script src="imgs.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
