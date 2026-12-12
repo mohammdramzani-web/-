@@ -265,3 +265,93 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
   .topbar,.tabbar{inset-inline:0}
   .panel{max-width:520px;margin-inline:auto}
 }
+.bd-scanner {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.bd-scanner-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.bd-scanner-head small {
+  opacity: 0.75;
+  font-size: 11px;
+}
+
+.bd-scanner-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.bd-btn {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  text-align: center;
+}
+
+.bd-btn-cam,
+.bd-btn-gal {
+  flex: 1;
+  background: #1982ff;
+}
+
+.bd-btn-gal {
+  background: rgba(25, 130, 255, 0.28);
+}
+
+.bd-scanner-stage {
+  margin-top: 10px;
+}
+
+#bdCanvas {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.bd-scanner-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#bdDigitsInput {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  padding: 9px 10px;
+  direction: ltr;
+  text-align: center;
+  letter-spacing: 1.5px;
+}
+
+.bd-btn-apply {
+  background: #16a34a;
+  white-space: nowrap;
+}
+
+.bd-scanner-status {
+  margin: 6px 0 0;
+  font-size: 12px;
+  opacity: 0.85;
+}
