@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1982FF">
@@ -32,8 +32,8 @@
     <p class="lock-sub" id="lockSub"></p>
     <div id="lockPad"></div>
     <p class="lock-msg" id="lockMsg" role="status"></p>
+    <button class="linkbtn fp-btn" id="bioBtn" type="button" hidden></button>
     <button class="linkbtn" id="forgot" type="button">رمز رو فراموش کردم</button>
-    <button class="biometric-unlock" id="biometricUnlock" type="button" hidden>◉ ورود با اثر انگشت</button>
   </div>
 </section>
 
@@ -50,7 +50,7 @@
 
   <main id="view-cards" class="view scroll active">
     <div class="search-wrap" id="searchWrap" hidden>
-      <div class="search glass"><span id="searchIc"></span><input id="search" type="search" placeholder="جستجوی بانک یا نام" autocomplete="off"></div>
+      <div class="search glass"><span id="searchIc"></span><input id="search" type="search" placeholder="جستجو با اسم صاحب کارت یا اسم بانک" autocomplete="off"></div>
     </div>
     <div id="cardList"></div>
   </main>
@@ -94,6 +94,24 @@
   <div class="panel"><div class="grab"></div><div id="confirmBody"></div></div>
 </div>
 
+<!-- پروفایل -->
+<div class="layer" id="layerProfile">
+  <div class="scrim" data-close></div>
+  <div class="panel"><div class="grab"></div><div id="profileBody"></div></div>
+</div>
+
+<!-- خوش‌آمدگویی و آموزش -->
+<div class="layer full" id="layerTour">
+  <div class="scrim"></div>
+  <div class="tour" id="tourBody"></div>
+</div>
+
+<!-- اسکن شماره کارت -->
+<div class="layer top" id="layerScan">
+  <div class="scrim" data-close></div>
+  <div class="panel"><div class="grab"></div><div id="scanBody"></div></div>
+</div>
+
 <!-- ورود رمز (تغییر رمز / بازیابی پشتیبان) -->
 <div class="layer full" id="layerPin">
   <div class="scrim"></div>
@@ -108,12 +126,14 @@
 </div>
 
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
+<input type="file" id="photoIn" accept="image/*" hidden>
+<input type="file" id="scanIn" accept="image/*" hidden>
 <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
 
 <script src="banks.js" defer></script>
 <script src="logos.js" defer></script>
 <script src="imgs.js" defer></script>
-<script src="scanner.js" defer></script>
+<script src="ocr.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

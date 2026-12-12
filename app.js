@@ -32,7 +32,11 @@ const P = {
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2.2 2.2L15.5 10"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
-  phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'
+  phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+  camera: '<path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/>',
+  finger: '<path d="M12 11v3.5c0 2-.8 3.9-2.2 5.3"/><path d="M8 20.5c1.7-1.7 2.8-4 2.9-6.4"/><path d="M15.2 20.4c.9-1.3 1.5-2.8 1.7-4.4"/><path d="M5 9.5a7.2 7.2 0 0 1 14 1.5c0 1.5-.1 3-.4 4.4"/><path d="M8.5 11a3.5 3.5 0 0 1 7 .2c0 .8 0 1.7-.1 2.5"/><path d="M4 14c0-1.2 0-2.2.3-3.2"/>',
+  chev: '<path d="M15 6l-6 6 6 6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.2 1-1.2 1.8M12 17h.01"/>'
 };
 const ic = (n, s = 22) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 
@@ -76,7 +80,7 @@ function shebaOk(d24) {
 /* ================= وضعیت و تنظیمات ================= */
 const VK = 'bankdooni.vault', SK = 'bankdooni.settings', FK = 'bankdooni.fails';
 const S = {
-  cards: [], key: null, salt: null, view: 'cards', query: '',
+  cards: [], profile: {}, meta: {}, key: null, salt: null, view: 'cards', query: '',
   set: { theme: 'ocean', blur: 22, alpha: 0.22, fs: 1, motion: true, tilt: true, mask: false, autolock: 30 }
 };
 try { Object.assign(S.set, JSON.parse(localStorage.getItem(SK) || '{}')); } catch (e) { /* ignore */ }
@@ -110,12 +114,26 @@ async function unseal(key, v) {
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(v.iv) }, key, unb64(v.ct));
   return JSON.parse(dec.decode(pt));
 }
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const newMasterKey = () => crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+const importMaster = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', true, ['encrypt', 'decrypt']);
+async function encBytes(key, u8) { const iv = rnd(12); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, u8); return { iv: b64(iv), ct: b64(new Uint8Array(ct)) }; }
+async function decBytes(key, box) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct))); }
+async function wrapMaster(wrapper, K) { return encBytes(wrapper, new Uint8Array(await crypto.subtle.exportKey('raw', K))); }
+// نسخه‌ی ۲: داده با یه کلید اصلی رمز می‌شه و کلید اصلی با رمز ۴ رقمی (و اگه فعال باشه، اثر انگشت) قفل می‌شه
+async function openVault(v, pin) {
+  const kp = await deriveKey(pin, unb64(v.salt));
+  if (v.v === 2) { const K = await importMaster(await decBytes(kp, v.wrap)); return { K, data: await unseal(K, v), wrap: v.wrap }; }
+  const data = await unseal(kp, v);                 // نسخه‌ی قدیمی: کلید مستقیم از رمز ساخته می‌شد
+  const K = await newMasterKey();
+  return { K, data, wrap: await wrapMaster(kp, K), migrated: true };
+}
 let saving = Promise.resolve();
 function persist() {
   saving = saving.then(async () => {
     if (!S.key) return;
-    const box = await seal(S.key, { cards: S.cards });
-    localStorage.setItem(VK, JSON.stringify({ v: 1, salt: S.salt, ...box }));
+    const box = await seal(S.key, { cards: S.cards, profile: S.profile, meta: S.meta });
+    localStorage.setItem(VK, JSON.stringify({ v: 2, salt: S.salt, wrap: S.wrap, ...box }));
   });
   return saving;
 }
@@ -212,34 +230,35 @@ function startLockout() {
   };
   tick(); lockTimer = setInterval(tick, 1000);
 }
-function showLock() {
-  S.key = null; S.cards = []; S.salt = null;
+function showLock(auto) {
+  S.key = null; S.cards = []; S.salt = null; S.wrap = null; S.profile = {}; S.meta = {};
   closeAllLayers();
-  $('#cardList').replaceChildren(); $('#detailBody').replaceChildren(); $('#addBody').replaceChildren(); $('#shareBody').replaceChildren();
+  $('#cardList').replaceChildren(); $('#detailBody').replaceChildren(); $('#addBody').replaceChildren(); $('#shareBody').replaceChildren(); $('#scanBody').replaceChildren(); $('#profileBody').replaceChildren(); $('#tourBody').replaceChildren(); $('#view-settings').replaceChildren();
   document.body.dataset.state = 'lock';
   activePad = lockPad;
   lockMode = localStorage.getItem(VK) ? 'unlock' : 'setup1';
-  $('#biometricUnlock').hidden = !(localStorage.getItem('bankdooni.bio') && lockMode === 'unlock');
   tmpPin = ''; lockPad.clear(); setLockTexts();
   if (getFails().until > Date.now()) startLockout();
+  const bio = $('#bioBtn'); bio.hidden = !(getBio() && lockMode === 'unlock');
+  if (auto && !bio.hidden) setTimeout(() => { if (document.body.dataset.state === 'lock') tryBio(); }, 450);
 }
 async function onLockPin(pin) {
   if (!window.crypto || !crypto.subtle) { lockMsg.textContent = 'مرورگر شما از رمزنگاری پشتیبانی نمی‌کنه. برنامه باید با آدرس https باز بشه.'; lockPad.clear(); return; }
   if (lockMode === 'setup1') { tmpPin = pin; lockMode = 'setup2'; lockPad.clear(); setLockTexts(); return; }
   if (lockMode === 'setup2') {
     if (pin !== tmpPin) { lockPad.shake(); lockPad.clear(); lockMode = 'setup1'; tmpPin = ''; setLockTexts(); lockMsg.textContent = 'دو رمز یکی نبودن. دوباره از اول انتخاب کن.'; return; }
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    S.salt = b64(salt); S.key = await deriveKey(pin, salt); S.cards = [];
-    await persist(); enterApp(true); showRequiredProfile(); showSectionTip('cards'); return;
+    const salt = rnd(16), kp = await deriveKey(pin, salt);
+    S.key = await newMasterKey(); S.wrap = await wrapMaster(kp, S.key); S.salt = b64(salt); S.cards = []; S.profile = {}; S.meta = {};
+    await persist(); enterApp(true); return;
   }
   const f = getFails();
   if (f.until > Date.now()) return;
   try {
     const v = JSON.parse(localStorage.getItem(VK));
-    const key = await deriveKey(pin, unb64(v.salt));
-    const data = await unseal(key, v);
-    S.key = key; S.salt = v.salt; S.cards = data.cards || [];
-    setFails({ n: 0, until: 0 }); enterApp(true); showRequiredProfile(); showSectionTip('cards');
+    const r = await openVault(v, pin), data = r.data;
+    S.key = r.K; S.salt = v.salt; S.wrap = r.wrap; S.cards = data.cards || []; S.profile = data.profile || {}; S.meta = data.meta || {};
+    if (r.migrated) await persist();
+    setFails({ n: 0, until: 0 }); enterApp(true);
   } catch (e) {
     f.n++;
     if (f.n >= 5) f.until = Date.now() + Math.min(600, 30 * (f.n - 4)) * 1000;
@@ -254,17 +273,128 @@ function enterApp(first) {
   switchView('cards');
   renderCards(first);
   document.body.dataset.state = 'app';
+  if (!S.profile.first || !S.meta.tour) setTimeout(() => { if (S.key) startTour(!S.profile.first); }, 900);
 }
-function lockNow() { showLock(); }
+function lockNow(auto) { showLock(auto === true); }
 
 let hiddenAt = 0, ignoreUntil = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   if (!S.key || !hiddenAt) return;
   if (Date.now() < ignoreUntil) { hiddenAt = 0; return; }
-  if (Date.now() - hiddenAt >= S.set.autolock * 1000) lockNow();
+  if (Date.now() - hiddenAt >= S.set.autolock * 1000) lockNow(true);
   hiddenAt = 0;
 });
+
+/* ================= اثر انگشت ================= */
+const BK = 'bankdooni.bio';
+const getBio = () => { try { return JSON.parse(localStorage.getItem(BK)); } catch (e) { return null; } };
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open('bankdooni', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbOp(mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => { const tx = db.transaction('k', mode), q = fn(tx.objectStore('k')); tx.oncomplete = () => res(q && q.result); tx.onerror = tx.onabort = () => rej(tx.error); });
+}
+const idbGet = k => idbOp('readonly', st => st.get(k));
+const idbSet = (k, v) => idbOp('readwrite', st => st.put(v, k));
+const idbDel = k => idbOp('readwrite', st => st.delete(k));
+function dropBio() { localStorage.removeItem(BK); idbDel('device').catch(() => {}); }
+async function bioSupported() {
+  try { return !!(window.PublicKeyCredential && navigator.credentials && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; }
+}
+async function bioPrfKey(secret) {
+  const k = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('bankdooni-bio-v1'), info: new Uint8Array() }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function bioAssert(id, prfSalt) {
+  const publicKey = { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id }], userVerification: 'required', timeout: 60000 };
+  if (prfSalt) publicKey.extensions = { prf: { eval: { first: prfSalt } } };
+  const a = await navigator.credentials.get({ publicKey });
+  const r = a.getClientExtensionResults ? a.getClientExtensionResults() : {};
+  return r.prf && r.prf.results && r.prf.results.first ? new Uint8Array(r.prf.results.first) : null;
+}
+// حالت prf: کلید اصلی با رازی قفل می‌شه که فقط بعد از اثر انگشت از خود گوشی بیرون میاد.
+// حالت gate (برای گوشی‌هایی که prf ندارن): اثر انگشت چک می‌شه و بعد کلیدِ قفل‌شده‌ی داخل حافظه‌ی مرورگر باز می‌شه.
+async function enableBio() {
+  if (!(await bioSupported())) throw new Error('unsupported');
+  const prfSalt = rnd(32);
+  const cred = await navigator.credentials.create({ publicKey: {
+    rp: { name: 'بانکدونی' }, user: { id: rnd(16), name: 'bankdooni', displayName: 'بانکدونی' }, challenge: rnd(32),
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+    timeout: 60000, extensions: { prf: { eval: { first: prfSalt } } } } });
+  const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {}, id = new Uint8Array(cred.rawId);
+  let secret = ext.prf && ext.prf.results && ext.prf.results.first ? new Uint8Array(ext.prf.results.first) : null;
+  if (!secret && ext.prf && ext.prf.enabled) secret = await bioAssert(id, prfSalt);
+  const rec = { id: b64(id) };
+  if (secret) { rec.mode = 'prf'; rec.salt = b64(prfSalt); rec.wrap = await wrapMaster(await bioPrfKey(secret), S.key); }
+  else {
+    await bioAssert(id, null);
+    const D = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await idbSet('device', D); rec.mode = 'gate'; rec.wrap = await wrapMaster(D, S.key);
+  }
+  localStorage.setItem(BK, JSON.stringify(rec));
+  return rec.mode;
+}
+let bioBusy = false;
+async function tryBio() {
+  if (bioBusy || document.body.dataset.state !== 'lock') return;
+  const rec = getBio(), raw = localStorage.getItem(VK); if (!rec || !raw) return;
+  const v = JSON.parse(raw); if (v.v !== 2) return;
+  bioBusy = true; lockMsg.textContent = '';
+  try {
+    const id = unb64(rec.id); let wk;
+    if (rec.mode === 'prf') { const secret = await bioAssert(id, unb64(rec.salt)); if (!secret) throw new Error('noprf'); wk = await bioPrfKey(secret); }
+    else { await bioAssert(id, null); wk = await idbGet('device'); if (!wk) throw new Error('nokey'); }
+    const K = await importMaster(await decBytes(wk, rec.wrap)), data = await unseal(K, v);
+    S.key = K; S.salt = v.salt; S.wrap = v.wrap; S.cards = data.cards || []; S.profile = data.profile || {}; S.meta = data.meta || {};
+    setFails({ n: 0, until: 0 }); enterApp(true);
+  } catch (e) {
+    if (!(e && e.name === 'NotAllowedError')) lockMsg.textContent = 'اثر انگشت جواب نداد. با رمز ۴ رقمی وارد شو.';
+  } finally { bioBusy = false; }
+}
+async function toggleBio() {
+  if (getBio()) { dropBio(); renderSettings(); return toast('ورود با اثر انگشت خاموش شد'); }
+  if (!(await bioSupported())) return toast('این گوشی یا مرورگر، ورود با اثر انگشت رو برای برنامه پشتیبانی نمی‌کنه');
+  toast('اثر انگشتت رو تایید کن');
+  try { await enableBio(); renderSettings(); toast('ورود با اثر انگشت فعال شد'); }
+  catch (e) { dropBio(); renderSettings(); toast(e && e.name === 'NotAllowedError' ? 'لغو شد' : 'فعال نشد. دوباره امتحان کن'); }
+}
+
+/* ================= اسکن شماره کارت ================= */
+let scanCb = null, scanToken = 0;
+$('#scanIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) runScan(f); });
+function scanBox(html) {
+  const b = $('#scanBody'); b.innerHTML = html;
+  $$('[data-close]', b).forEach(x => x.addEventListener('click', () => closeLayer('layerScan')));
+  $$('[data-again]', b).forEach(x => x.addEventListener('click', () => $('#scanIn').click()));
+}
+function scanFail(err) {
+  scanBox(`<div class="scan-center"><img src="${(window.IMGS && IMGS.red) || ''}" alt="" width="58" style="filter:drop-shadow(0 10px 12px rgba(0,0,0,.35))">
+    <h2 style="margin-top:8px">${err ? 'اسکن اجرا نشد' : 'شماره‌ی کارت خونده نشد'}</h2>
+    ${err ? '<p>موتور اسکن باید بار اول دانلود بشه. یه بار با اینترنت امتحان کن.</p>' : '<ul class="tips"><li>کل کارت توی عکس باشه و دورش یه سطح ساده و تیره باشه</li><li>نور کافی باشه و روی شماره بازتاب نور نیفته</li><li>گوشی رو موازی کارت نگه دار و کارت رو صاف بذار</li></ul>'}
+    <p style="margin-top:10px">یا شماره رو دستی وارد کن.</p></div>
+    <div class="actions"><button class="btn btn-primary" type="button" data-again>${ic('camera', 20)}<span>عکس دیگه</span></button><button class="btn glass-btn" type="button" data-close>بستن</button></div>`);
+}
+function scanResult(r) {
+  const groups = [0, 4, 8, 12].map(i => r.number.slice(i, i + 4).split('').map((d, k) => `<b class="${r.changed[i + k] ? 'chg' : ''}">${d}</b>`).join('')).join(' ');
+  scanBox(`<div class="p-head"><h2>شماره‌ی خونده‌شده</h2><button class="ico glass-btn" type="button" data-close aria-label="بستن">${ic('x', 20)}</button></div>
+    <div class="scan-prev"><img src="${esc(r.preview)}" alt=""></div>
+    <div class="scan-num" dir="ltr">${groups}</div>
+    <p class="hint" style="text-align:center">${r.fixed ? 'رقم‌های زرد با کنترل اعتبار شماره‌ی کارت اصلاح شدن. ' : ''}حتماً شماره رو با کارتت مقایسه کن؛ اسکن ممکنه اشتباه کنه.</p>
+    <div class="actions"><button class="btn btn-primary" type="button" data-use>${ic('check', 20)}<span>استفاده از شماره</span></button><button class="btn glass-btn" type="button" data-again>عکس دیگه</button></div>`);
+  $('[data-use]', $('#scanBody')).addEventListener('click', () => { closeLayer('layerScan'); if (scanCb) scanCb(r.number); toast('شماره وارد شد. یه بار با کارتت مقایسه‌ش کن'); });
+}
+async function runScan(file) {
+  const tk = ++scanToken;
+  const loading = (t, first) => scanBox(`<div class="scan-center"><div class="spin"></div><h2>${t}</h2><p>${first ? 'بار اول موتور اسکن (حدود ۱۰ مگابایت) دانلود می‌شه، بعدش بدون اینترنت هم کار می‌کنه. ' : ''}عکس فقط روی همین گوشی پردازش می‌شه و جایی فرستاده نمی‌شه.</p></div>`);
+  loading('در حال آماده کردن اسکن…', true); openLayer('layerScan');
+  try {
+    const r = await CardOCR.scan(file, st => { if (tk === scanToken) loading(st === 'read' ? 'در حال خوندن شماره‌ی کارت…' : 'در حال آماده کردن اسکن…', st !== 'read'); });
+    if (tk !== scanToken || !$('#layerScan').classList.contains('open')) return;
+    if (!r || r.none) return scanFail(false);
+    scanResult(r);
+  } catch (err) { if (tk === scanToken && $('#layerScan').classList.contains('open')) scanFail(true); }
+}
 
 /* ================= نمایش کارت ================= */
 function faceHTML(c, o = {}) {
@@ -308,22 +438,36 @@ function cardItem(c, i, first) {
   $('[data-a=copy]', d).addEventListener('click', async () => toast((await copy(c.number)) ? 'شماره کارت کپی شد' : 'کپی نشد'));
   return d;
 }
+/* ---------- جستجو ---------- */
+const norm = s => enD(String(s || '')).toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+  .replace(/[\u064B-\u065F\u0670]/g, '').replace(/[\u200c\u200e\u200f_\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+const fullName = () => [S.profile.first, S.profile.last].filter(Boolean).join(' ');
+function subText() {
+  const n = S.cards.length;
+  const cnt = n ? `${faD(n)} کارت ذخیره شده` : 'کارتی ذخیره نشده';
+  return [S.profile.first ? `سلام ${S.profile.first}` : '', cnt].filter(Boolean).join(' · ');
+}
+function matchCard(c, q) {
+  const b = byId[c.bank] || {};
+  const hay = norm(['بانک', b.fa, b.en, c.holder, c.number, c.number.replace(/(.{4})/g, '$1 ')].join(' '));
+  const flat = hay.replace(/ /g, '');
+  return q.split(' ').every(t => hay.includes(t) || flat.includes(t));
+}
 function renderCards(first) {
   const list = $('#cardList'), n = S.cards.length;
-  $('#tbSub').textContent = S.view === 'cards' ? (n ? `${faD(n)} کارت ذخیره شده` : 'کارتی ذخیره نشده') : '';
-  $('#searchWrap').hidden = n < 4;
+  if (S.view === 'cards') $('#tbSub').textContent = subText();
+  $('#searchWrap').hidden = n < 1;
   if (!n) {
     list.innerHTML = `<div class="empty"><img src="${(window.IMGS && IMGS.yellow) || ''}" alt=""><h2>هنوز کارتی نداری</h2><p>اولین کارتت رو اضافه کن تا هر وقت لازم شد دم دستت باشه.</p><button class="btn btn-primary" type="button" id="emptyAdd">${ic('plus', 20)}<span>افزودن کارت</span></button></div>`;
     $('#emptyAdd').addEventListener('click', () => openAdd());
     return;
   }
-  const q = S.query.trim().toLowerCase();
-  const arr = S.cards.filter(c => {
-    if (!q) return true; const b = byId[c.bank] || {};
-    return [b.fa, b.en, c.holder, c.number.slice(-4)].some(x => x && String(x).toLowerCase().includes(enD(q)));
-  });
-  if (!arr.length) { list.innerHTML = '<div class="empty"><h2>چیزی پیدا نشد</h2><p>یه عبارت دیگه رو امتحان کن.</p></div>'; return; }
-  list.replaceChildren(...arr.map((c, i) => cardItem(c, i, first)));
+  const q = norm(S.query);
+  const arr = q ? S.cards.filter(c => matchCard(c, q)) : S.cards;
+  if (!arr.length) { list.innerHTML = '<div class="empty"><h2>چیزی پیدا نشد</h2><p>اسم صاحب کارت یا اسم بانک رو یه جور دیگه بنویس.</p></div>'; return; }
+  const items = arr.map((c, i) => cardItem(c, i, first));
+  if (q) { const rc = document.createElement('div'); rc.className = 'res-count'; rc.textContent = `${faD(arr.length)} کارت پیدا شد`; items.unshift(rc); }
+  list.replaceChildren(...items);
 }
 
 /* ================= کپی و اشتراک ================= */
@@ -447,6 +591,7 @@ function openAdd(editId) {
   const b = $('#addBody');
   b.innerHTML = `<div class="p-head"><h2>${old ? 'ویرایش کارت' : 'کارت جدید'}</h2><button class="ico glass-btn" type="button" data-close aria-label="بستن">${ic('x', 20)}</button></div>
     <div class="preview" id="pv"></div>
+    <button class="btn glass-btn scan-btn" type="button" id="scanBtn">${ic('camera', 22)}<span>اسکن شماره‌ی کارت با دوربین</span></button>
     <label class="field"><span>شماره کارت</span><input class="input ltr" id="fNum" inputmode="numeric" autocomplete="off" placeholder="---- ---- ---- ----" maxlength="19"></label>
     <div id="bankStat" class="hint" style="margin:-6px 4px 16px"></div>
     <label class="field"><span>شماره شبا</span><div class="pre"><b>IR</b><input class="input ltr" id="fSheba" inputmode="numeric" autocomplete="off" placeholder="۲۴ رقم بعد از IR" maxlength="30"></div><div class="hint" id="shHint"></div></label>
@@ -499,6 +644,10 @@ function openAdd(editId) {
     if (e.target.closest('[data-change]')) openBankPicker(F.bank, id => { F.bank = id; F.manual = F.number.slice(0, 6) || 'x'; draw(); });
   });
   q('[data-close]').addEventListener('click', () => closeLayer('layerAdd'));
+  q('#scanBtn').addEventListener('click', () => {
+    scanCb = n => { F.number = n; q('#fNum').value = grp(n); q('#fNum').classList.remove('bad'); F.manual = ''; autoBank(); };
+    $('#scanIn').click();
+  });
   q('#save').addEventListener('click', async () => {
     const bad = (sel, msg) => { q(sel).classList.add('bad'); q(sel).focus(); toast(msg); };
     if (F.number.length !== 16) return bad('#fNum', 'شماره کارت باید ۱۶ رقم باشه');
@@ -537,7 +686,7 @@ async function changePin() {
   const p2 = await pinFlow('تکرار رمز جدید', 'رمز جدید رو دوباره وارد کن', async p => p === p1 ? { ok: true, value: p } : { ok: false, msg: 'دو رمز یکی نبودن. دوباره امتحان کن.' });
   if (!p2) return;
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  S.salt = b64(salt); S.key = await deriveKey(p1, salt); await persist(); toast('رمز عوض شد');
+  S.wrap = await wrapMaster(await deriveKey(p1, salt), S.key); S.salt = b64(salt); await persist(); toast('رمز عوض شد');
 }
 
 /* ================= پشتیبان ================= */
@@ -553,14 +702,15 @@ function exportBackup() {
 $('#fileIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let data; try { data = JSON.parse(await f.text()); if (data.app !== 'bankdooni' || !data.vault) throw 0; } catch (err) { toast('این فایل پشتیبان بانکدونی نیست'); return; }
-  let cards = null;
+  let cards = null, prof = null;
   await pinFlow('رمز فایل پشتیبان', 'رمزی رو وارد کن که موقع ساختن این پشتیبان داشتی', async pin => {
-    try { const key = await deriveKey(pin, unb64(data.vault.salt)); cards = (await unseal(key, data.vault)).cards || []; return { ok: true, value: true }; }
+    try { const d = (await openVault(data.vault, pin)).data; cards = d.cards || []; prof = d.profile || null; return { ok: true, value: true }; }
     catch (err) { return { ok: false, msg: 'رمز اشتباهه.' }; }
   });
   if (!cards) return;
   let added = 0;
   cards.forEach(c => { if (!S.cards.some(x => x.number === c.number)) { S.cards.push({ ...c, id: uid() }); added++; } });
+  if (prof && prof.first && !S.profile.first) S.profile = prof;
   await persist(); renderCards(); toast(added ? `${faD(added)} کارت اضافه شد` : 'کارت جدیدی توی فایل نبود');
 });
 
@@ -570,153 +720,15 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 const THEMES = [['ocean', 'اقیانوسی', 'linear-gradient(135deg,#62B8FF,#0A47C9)'], ['violet', 'بنفش', 'linear-gradient(135deg,#C39BFF,#4727C9)'], ['emerald', 'زمردی', 'linear-gradient(135deg,#6EF0CF,#04694B)'], ['sunset', 'غروب', 'linear-gradient(135deg,#FFC36B,#D93A78)'], ['graphite', 'گرافیتی', 'linear-gradient(135deg,#7C8CB0,#171B26)']];
 function seg(name, opts, cur) { return `<div class="seg" data-seg="${name}">${opts.map(o => `<button type="button" data-v="${o[0]}" class="${String(cur) === String(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`; }
 function sw(name, on) { return `<button class="switch ${on ? 'on' : ''}" type="button" role="switch" aria-checked="${on}" data-sw="${name}"></button>`; }
-
-const PROFILE_KEY = 'bankdooni.profile';
-const BIO_KEY = 'bankdooni.bio';
-function readProfile() {
-  try { return Object.assign({ firstName: '', lastName: '', phone: '' }, JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}')); }
-  catch (_) { return { firstName: '', lastName: '', phone: '' }; }
+function bioSub() {
+  const r = getBio();
+  if (!r) return 'به‌جای رمز، با اثر انگشت یا قفل گوشی وارد شو';
+  return r.mode === 'prf' ? 'فعاله. اثر انگشت مستقیم کلید اطلاعاتت رو باز می‌کنه' : 'فعاله (حالت سازگار). اثر انگشت قبل از باز شدن برنامه چک می‌شه';
 }
-function showRequiredProfile() {
-  if (readProfile().firstName && readProfile().lastName && readProfile().phone) return;
-  const layer = document.createElement('div');
-  layer.className = 'profile-onboarding';
-  layer.innerHTML = `<div class="profile-onboarding-card glass">
-    <div class="profile-onboarding-mark">✦</div>
-    <h2>تکمیل اطلاعات کاربری</h2>
-    <p>برای استفاده از نسخه جدید بانکدونی، لطفاً اطلاعات زیر را تکمیل کنید.</p>
-    <label>نام<input id="onboardFirst" maxlength="40" autocomplete="given-name" placeholder="نام شما"></label>
-    <label>نام خانوادگی<input id="onboardLast" maxlength="50" autocomplete="family-name" placeholder="نام خانوادگی شما"></label>
-    <label>شماره تماس<input id="onboardPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="شماره تماس"></label>
-    <div class="profile-onboarding-error" id="onboardError"></div>
-    <button type="button" id="onboardSave">ذخیره و ادامه</button>
-    <small>اطلاعات در حافظه همین دستگاه ذخیره می‌شود.</small>
-  </div>`;
-  document.body.appendChild(layer);
-  const current = readProfile();
-  $('#onboardFirst', layer).value = current.firstName;
-  $('#onboardLast', layer).value = current.lastName;
-  $('#onboardPhone', layer).value = current.phone;
-  $('#onboardSave', layer).addEventListener('click', () => {
-    const profile = {
-      firstName: $('#onboardFirst', layer).value.trim(),
-      lastName: $('#onboardLast', layer).value.trim(),
-      phone: $('#onboardPhone', layer).value.trim()
-    };
-    if (!profile.firstName || !profile.lastName || !profile.phone) {
-      $('#onboardError', layer).textContent = 'لطفاً هر سه فیلد را تکمیل کنید.';
-      return;
-    }
-    if (!/^[0-9۰-۹+\-\s()]{8,20}$/.test(profile.phone)) {
-      $('#onboardError', layer).textContent = 'شماره تماس را صحیح وارد کنید.';
-      return;
-    }
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-    layer.remove();
-    toast('اطلاعات کاربری ذخیره شد.');
-    if (S.view === 'settings') renderSettings();
-  });
-}
-function showSectionTip(view) {
-  const key = 'bankdooni.tip.' + view;
-  if (localStorage.getItem(key)) return;
-  const host = view === 'cards' ? $('#cardList') : $('#view-settings');
-  if (!host) return;
-  const tip = document.createElement('div');
-  tip.className = 'section-tip glass';
-  tip.innerHTML = view === 'cards'
-    ? `<span class="tip-icon">i</span><div><b>راهنمای بخش کارت‌ها</b><p>برای افزودن کارت بانکی، دکمه + پایین صفحه را بزنید. با لمس هر کارت می‌توانید جزئیات و گزینه‌های آن را ببینید.</p></div><button type="button" aria-label="بستن">×</button>`
-    : `<span class="tip-icon">i</span><div><b>راهنمای تنظیمات</b><p>در این بخش می‌توانید پروفایل، ورود اثر انگشت، ظاهر برنامه و راه‌های ارتباط با پشتیبانی را مدیریت کنید.</p></div><button type="button" aria-label="بستن">×</button>`;
-  tip.querySelector('button').addEventListener('click', () => { localStorage.setItem(key, '1'); tip.remove(); });
-  host.prepend(tip);
-}
-function b64url(bytes) {
-  return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-}
-function fromB64url(value) {
-  const s = value.replace(/-/g, '+').replace(/_/g, '/');
-  return Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
-}
-function randomBytes(n = 32) { return crypto.getRandomValues(new Uint8Array(n)); }
-async function prfKey(credential, salt) {
-  const assertion = await navigator.credentials.get({
-    publicKey: {
-      challenge: randomBytes(32),
-      timeout: 60000,
-      userVerification: 'required',
-      allowCredentials: [{ type: 'public-key', id: fromB64url(credential) }],
-      extensions: { prf: { eval: { first: salt } } }
-    }
-  });
-  const ext = assertion.getClientExtensionResults();
-  const output = ext && ext.prf && ext.prf.results && ext.prf.results.first;
-  if (!output) throw new Error('PRF_UNAVAILABLE');
-  return crypto.subtle.importKey('raw', output, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-}
-async function enableBiometric() {
-  if (!window.PublicKeyCredential || !navigator.credentials || !window.isSecureContext) {
-    toast('ورود بیومتریک در این مرورگر یا آدرس پشتیبانی نمی‌شه؛ HTTPS لازمه.'); return;
-  }
-  const pin = prompt('برای فعال‌سازی اثر انگشت، رمز فعلی برنامه رو وارد کن:');
-  if (!pin) return;
-  try {
-    const vault = JSON.parse(localStorage.getItem(VK) || '{}');
-    const checkKey = await deriveKey(pin, unb64(vault.salt));
-    await unseal(checkKey, vault);
-  } catch (_) { toast('رمز ورود اشتباهه.'); return; }
-
-  try {
-    const userId = randomBytes(16);
-    const created = await navigator.credentials.create({
-      publicKey: {
-        challenge: randomBytes(32),
-        rp: { name: 'بانکدونی', id: location.hostname },
-        user: { id: userId, name: 'bankdooni-user', displayName: 'کاربر بانکدونی' },
-        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
-        timeout: 60000,
-        attestation: 'none',
-        extensions: { prf: {} }
-      }
-    });
-    const credentialId = b64url(created.rawId);
-    const salt = randomBytes(32);
-    const key = await prfKey(credentialId, salt);
-    const iv = randomBytes(12);
-    const encryptedPin = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(pin));
-    localStorage.setItem(BIO_KEY, JSON.stringify({
-      credential: credentialId, salt: b64(salt), iv: b64(iv), pin: b64(new Uint8Array(encryptedPin))
-    }));
-    renderSettings();
-    toast('ورود با اثر انگشت فعال شد.');
-  } catch (err) {
-    console.error(err);
-    toast(err && err.message === 'PRF_UNAVAILABLE'
-      ? 'این گوشی یا مرورگر قابلیت امن PRF را پشتیبانی نمی‌کنه.'
-      : 'فعال‌سازی اثر انگشت انجام نشد یا لغو شد.');
-  }
-}
-async function biometricUnlock() {
-  const saved = (() => { try { return JSON.parse(localStorage.getItem(BIO_KEY) || 'null'); } catch (_) { return null; } })();
-  if (!saved) { toast('ورود با اثر انگشت فعال نیست.'); return; }
-  try {
-    const key = await prfKey(saved.credential, unb64(saved.salt));
-    const pinBytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(saved.iv) }, key, unb64(saved.pin));
-    await onLockPin(dec.decode(pinBytes));
-  } catch (err) {
-    console.error(err);
-    toast('احراز هویت اثر انگشت انجام نشد؛ با رمز وارد شو.');
-  }
-}
-function disableBiometric() {
-  localStorage.removeItem(BIO_KEY);
-  renderSettings();
-  toast('ورود با اثر انگشت غیرفعال شد.');
-}
-
 function renderSettings() {
   const s = S.set, v = $('#view-settings'), top = v.scrollTop;
   v.innerHTML = `<div class="set-wrap">
+    <button class="prof-card glass" type="button" data-act="profile">${avatarHTML(S.profile, 60)}<div><div class="nm">${esc(fullName() || 'پروفایل من')}</div><div class="sub">${esc(S.profile.phone ? faD(S.profile.phone) : 'عکس، شماره و آدرست رو کامل کن')}</div></div><span class="chev">${ic('chev', 22)}</span></button>
     <div class="g-title">ظاهر</div>
     <div class="group glass">
       <div class="setrow col"><div class="t">رنگ‌بندی</div><div class="swatches">${THEMES.map(t => `<button class="sw ${s.theme === t[0] ? 'on' : ''}" type="button" data-theme="${t[0]}" aria-label="${t[1]}" style="background:${t[2]}"></button>`).join('')}</div></div>
@@ -726,40 +738,34 @@ function renderSettings() {
       <div class="setrow"><div><div class="t">انیمیشن‌ها</div><div class="s">حرکت‌های نرم و پس‌زمینه‌ی متحرک</div></div>${sw('motion', s.motion)}</div>
       <div class="setrow"><div><div class="t">کارت سه‌بعدی</div><div class="s">با لمس کارت، کج می‌شه و برق می‌زنه</div></div>${sw('tilt', s.tilt)}</div>
     </div>
-    <div class="g-title">پروفایل کاربری</div>
-    <div class="group glass profile-group">
-      <label class="profile-field"><span>نام</span><input id="profileFirstName" type="text" maxlength="40" autocomplete="given-name" placeholder="نام" value="${esc(readProfile().firstName)}"></label>
-      <label class="profile-field"><span>نام خانوادگی</span><input id="profileLastName" type="text" maxlength="50" autocomplete="family-name" placeholder="نام خانوادگی" value="${esc(readProfile().lastName)}"></label>
-      <label class="profile-field"><span>شماره تماس</span><input id="profilePhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="شماره تماس" value="${esc(readProfile().phone)}"></label>
-      <button class="profile-save" type="button" data-act="profileSave">ذخیره پروفایل</button>
-    </div>
     <div class="g-title">امنیت</div>
     <div class="group glass">
+      <div class="setrow"><div><div class="t">ورود با اثر انگشت</div><div class="s">${bioSub()}</div></div>${sw('bio', !!getBio())}</div>
       <div class="setrow"><div><div class="t">مخفی کردن شماره در لیست</div><div class="s">وسط شماره کارت ستاره نشون داده می‌شه</div></div>${sw('mask', s.mask)}</div>
       <div class="setrow col"><div class="t">قفل خودکار بعد از خروج</div>${seg('autolock', [[0, 'فوری'], [30, '۳۰ ثانیه'], [60, '۱ دقیقه'], [300, '۵ دقیقه']], s.autolock)}</div>
       <button class="setrow btnrow" type="button" data-act="pin"><div><div class="t">تغییر رمز ورود</div></div>${ic('lock', 22)}</button>
-      <button class="setrow btnrow" type="button" data-act="biometric"><div><div class="t">${localStorage.getItem(BIO_KEY) ? 'تنظیم مجدد اثر انگشت' : 'فعال‌سازی ورود با اثر انگشت'}</div><div class="s">استفاده از حسگر بیومتریک گوشی</div></div>${ic('shield', 22)}</button>
-      ${localStorage.getItem(BIO_KEY) ? `<button class="setrow btnrow danger" type="button" data-act="biometricOff"><div><div class="t">غیرفعال کردن اثر انگشت</div></div>${ic('x', 22)}</button>` : ''}
       <button class="setrow btnrow" type="button" data-act="lock"><div><div class="t">قفل کردن همین الان</div></div>${ic('shield', 22)}</button>
     </div>
     <div class="g-title">اطلاعات</div>
     <div class="group glass">
       <button class="setrow btnrow" type="button" data-act="export"><div><div class="t">گرفتن فایل پشتیبان</div><div class="s">رمزگذاری‌شده. فقط با رمز خودت باز می‌شه</div></div>${ic('down', 22)}</button>
       <button class="setrow btnrow" type="button" data-act="import"><div><div class="t">بازیابی از فایل پشتیبان</div></div>${ic('up', 22)}</button>
+      <button class="setrow btnrow" type="button" data-act="tour"><div><div class="t">آموزش برنامه</div><div class="s">یه گشت کوتاه توی بخش‌های برنامه</div></div>${ic('help', 22)}</button>
       ${deferredInstall ? `<button class="setrow btnrow" type="button" data-act="install"><div><div class="t">نصب روی صفحه‌ی گوشی</div></div>${ic('phone', 22)}</button>` : ''}
       <button class="setrow btnrow danger" type="button" data-act="wipe"><div><div class="t">پاک کردن همه‌ی اطلاعات</div><div class="s">کارت‌ها و رمز برای همیشه پاک می‌شن</div></div>${ic('trash', 22)}</button>
     </div>
     <div class="g-title">پشتیبانی</div>
-    <div class="group glass support-group">
-      <a class="support-row" href="https://t.me/ramzanipv" target="_blank" rel="noopener noreferrer"><span>تلگرام</span><strong>@ramzanipv</strong></a>
-      <a class="support-row" href="tel:09028578767"><span>شماره تماس</span><strong dir="ltr">۰۹۰۲۸۵۷۸۷۶۷</strong></a>
+    <div class="group glass">
+      <a class="setrow" href="https://t.me/Ramzanipv" target="_blank" rel="noopener noreferrer"><span class="sup-l">تلگرام پشتیبانی</span><span class="sup-v">@Ramzanipv</span></a>
+      <a class="setrow" href="tel:09028578767"><span class="sup-l">شماره تماس</span><span class="sup-v">${faD('09028578767')}</span></a>
     </div>
-    <div class="about"><img src="${(window.IMGS && IMGS.glass) || ''}" alt=""><div>بانکدونی</div><div>اطلاعات فقط رمزگذاری‌شده روی همین گوشی ذخیره می‌شه و جایی فرستاده نمی‌شه.</div><div class="hertbom-watermark">ساخته شده توسط استدیو <b>HERTBOM</b></div></div>
+    <div class="about"><img src="${(window.IMGS && IMGS.glass) || ''}" alt=""><div>بانکدونی</div><div>اطلاعات فقط رمزگذاری‌شده روی همین گوشی ذخیره می‌شه و جایی فرستاده نمی‌شه.</div><div class="studio">ساخته شده توسط استودیو <b>HERTBOM</b></div></div>
   </div>`;
   v.scrollTop = top;
 }
 $('#view-settings').addEventListener('click', e => {
   const s = S.set, t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.sw === 'bio') { toggleBio(); return; }
   if (t.dataset.theme) { s.theme = t.dataset.theme; }
   else if (t.dataset.sw) { s[t.dataset.sw] = !s[t.dataset.sw]; }
   else if (t.closest('[data-seg]') && t.dataset.v !== undefined) { const k = t.closest('[data-seg]').dataset.seg; s[k] = +t.dataset.v; }
@@ -773,27 +779,132 @@ $('#view-settings').addEventListener('input', e => {
   applySettings(); saveSettings();
 });
 function settingsAction(a) {
-  if (a === 'pin') changePin();
-  else if (a === 'biometric') enableBiometric();
-  else if (a === 'biometricOff') disableBiometric();
-  else if (a === 'profileSave') {
-    const profile = {
-      firstName: $('#profileFirstName').value.trim(),
-      lastName: $('#profileLastName').value.trim(),
-      phone: $('#profilePhone').value.trim()
-    };
-    if (!profile.firstName || !profile.lastName || !profile.phone) { toast('لطفاً هر سه فیلد پروفایل رو تکمیل کن.'); return; }
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-    toast('پروفایل ذخیره شد.');
-  }
-  else if (a === 'lock') lockNow();
+  if (a === 'profile') openProfile();
+  else if (a === 'tour') startTour(false);
+  else if (a === 'pin') changePin();
+  else if (a === 'lock') lockNow(false);
   else if (a === 'export') exportBackup();
   else if (a === 'import') $('#fileIn').click();
   else if (a === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; renderSettings(); }
   else if (a === 'wipe') confirmBox({
     title: 'همه‌ی اطلاعات پاک بشه؟', text: 'همه‌ی کارت‌ها و رمز ورود برای همیشه پاک می‌شن و قابل برگشت نیستن.', img: IMGS.red, yes: 'پاک کن', danger: true,
-    onYes: () => { localStorage.removeItem(VK); localStorage.removeItem(FK); showLock(); }
+    onYes: () => { localStorage.removeItem(VK); localStorage.removeItem(FK); dropBio(); showLock(); }
   });
+}
+
+/* ================= پروفایل ================= */
+function avatarHTML(p, size) {
+  const ini = ((p.first || '').trim()[0] || '') + ((p.last || '').trim()[0] || '');
+  const ok = p.photo && String(p.photo).startsWith('data:image/');
+  return `<span class="avatar" style="--s:${size}px">${ok ? `<img src="${esc(p.photo)}" alt="">` : esc(ini || '؟')}</span>`;
+}
+function avatarFrom(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const m = Math.min(img.width, img.height), c = document.createElement('canvas');
+      c.width = c.height = 256;
+      c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 256, 256);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.86));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+let photoCb = null;
+$('#photoIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !photoCb) return;
+  try { photoCb(await avatarFrom(f)); } catch (err) { toast('این عکس باز نشد. یه عکس دیگه امتحان کن'); }
+});
+function refreshAfterProfile() {
+  if (S.view === 'cards') $('#tbSub').textContent = subText(); else renderSettings();
+}
+function openProfile() {
+  const p = { ...S.profile }, b = $('#profileBody');
+  b.innerHTML = `<div class="p-head"><h2>پروفایل من</h2><button class="ico glass-btn" type="button" data-close aria-label="بستن">${ic('x', 20)}</button></div>
+    <button class="av-edit" type="button" id="pAv" aria-label="تغییر عکس"></button>
+    <div id="pRmWrap"></div>
+    <div class="two"><label class="field"><span>نام</span><input class="input" id="pFirst" autocomplete="off" maxlength="30"></label>
+    <label class="field"><span>نام خانوادگی</span><input class="input" id="pLast" autocomplete="off" maxlength="40"></label></div>
+    <label class="field"><span>شماره تماس</span><input class="input ltr" id="pPhone" inputmode="tel" autocomplete="off" maxlength="15" placeholder="09123456789"></label>
+    <label class="field"><span>آدرس</span><textarea class="input" id="pAddr" maxlength="300" rows="3" placeholder="آدرس محل سکونت یا کار"></textarea></label>
+    <button class="btn btn-primary" id="pSave" type="button" style="width:100%;margin-top:8px">ذخیره پروفایل</button>`;
+  const q = s => $(s, b);
+  q('#pFirst').value = p.first || ''; q('#pLast').value = p.last || ''; q('#pPhone').value = p.phone || ''; q('#pAddr').value = p.address || '';
+  const paint = () => {
+    q('#pAv').innerHTML = avatarHTML({ ...p, first: q('#pFirst').value, last: q('#pLast').value }, 112) + `<span class="cam ico glass-btn">${ic('edit', 18)}</span>`;
+    q('#pRmWrap').innerHTML = p.photo ? '<button class="link-danger" type="button" id="pRm">حذف عکس</button>' : '<div class="hint" style="text-align:center;margin:-6px 0 12px">برای انتخاب عکس روی دایره بزن</div>';
+    const rm = q('#pRm'); if (rm) rm.addEventListener('click', () => { p.photo = ''; paint(); });
+  };
+  paint();
+  q('#pAv').addEventListener('click', () => { photoCb = d => { p.photo = d; paint(); }; $('#photoIn').click(); });
+  q('#pFirst').addEventListener('input', paint); q('#pLast').addEventListener('input', paint);
+  q('#pPhone').addEventListener('input', e => { e.target.value = enD(e.target.value).replace(/[^\d+]/g, '').slice(0, 15); });
+  q('[data-close]').addEventListener('click', () => closeLayer('layerProfile'));
+  q('#pSave').addEventListener('click', async () => {
+    const first = q('#pFirst').value.trim(), last = q('#pLast').value.trim();
+    if (!first) { q('#pFirst').classList.add('bad'); q('#pFirst').focus(); return toast('نام رو بنویس'); }
+    if (!last) { q('#pLast').classList.add('bad'); q('#pLast').focus(); return toast('نام خانوادگی رو بنویس'); }
+    S.profile = { first, last, phone: q('#pPhone').value.trim(), address: q('#pAddr').value.trim(), photo: p.photo || '' };
+    await persist(); closeLayer('layerProfile'); refreshAfterProfile(); toast('پروفایل ذخیره شد');
+  });
+  openLayer('layerProfile');
+}
+
+/* ================= خوش‌آمدگویی و آموزش ================= */
+function startTour(withName) {
+  const B = $('#tourBody'), steps = [];
+  if (withName) steps.push({ kind: 'welcome' });
+  steps.push(
+    { art: () => faceHTML({ bank: 'melli', number: '6037', holder: fullName() || 'نام صاحب کارت' }, { preview: true }), t: 'کارت‌های من',
+      d: 'کارت‌هات زیر هم نشون داده می‌شن و هر کدوم شکل و لوگوی بانک خودش رو داره. روی هر کارت بزنی، شبا، CVV2 و تاریخ انقضاش رو می‌بینی.' },
+    { art: () => `<div class="fab" style="margin:0;width:88px;height:88px">${ic('plus', 40)}</div>`, t: 'افزودن کارت',
+      d: 'دکمه‌ی زرد + پایین صفحه رو بزن و شماره کارت، شبا، CVV2 و تاریخ انقضا رو وارد کن. یا با دکمه‌ی اسکن از کارتت عکس بگیر تا شماره‌ش خونده بشه. با ۶ رقم اول، بانک و لوگوش خودش پیدا می‌شه.' },
+    { art: () => `<div class="sharebar"><span class="btn glass-btn">${ic('share', 20)}<span>اشتراک‌گذاری</span></span><span class="ico glass-btn">${ic('copy', 20)}</span></div>`, t: 'اشتراک‌گذاری',
+      d: 'زیر هر کارت دکمه‌ی اشتراک‌گذاری هست. می‌تونی فقط شماره کارت، فقط شبا، یا هر دو رو بفرستی. CVV2 و تاریخ انقضا هیچ‌وقت ارسال نمی‌شن.' },
+    { art: () => `<div class="search glass">${ic('search', 20)}<span>مهدیه کریمی</span></div>`, t: 'جستجو',
+      d: 'وقتی کارت‌هات زیاد شد، از نوار جستجوی بالای لیست استفاده کن. هم اسم صاحب کارت رو می‌شناسه (مثل مهدیه کریمی) و هم اسم بانک رو (مثل پاسارگاد).' },
+    { art: () => `<div class="t-ic glass">${ic('lock', 48)}</div>`, t: 'قفل و امنیت',
+      d: 'بانکدونی با رمز ۴ رقمی قفل می‌شه و اطلاعاتت رمزگذاری‌شده روی همین گوشی می‌مونه. از تنظیمات می‌تونی ورود با اثر انگشت رو هم روشن کنی. رمز قابل بازیابی نیست، پس یه فایل پشتیبان هم بگیر.' },
+    { art: () => `<div class="t-ic glass">${ic('settings', 48)}</div>`, t: 'تنظیمات و پروفایل',
+      d: 'از تنظیمات، رنگ و شیشه‌ای بودن برنامه رو عوض کن، پروفایلت رو کامل کن (عکس، شماره، آدرس) و اگه مشکلی داشتی از بخش پشتیبانی پیام بده.' }
+  );
+  let i = 0;
+  const finish = async () => {
+    S.meta.tour = true; await persist(); closeLayer('layerTour');
+    renderCards(); if (S.view === 'settings') renderSettings();
+  };
+  const draw = () => {
+    const st = steps[i], last = i === steps.length - 1, welcome = st.kind === 'welcome';
+    const inner = welcome
+      ? `<div class="tour-step"><div class="tour-art"><img class="t-logo" src="${(window.IMGS && IMGS.glass) || ''}" alt=""></div>
+          <h2>به بانکدونی خوش اومدی</h2>
+          <p>اینجا شماره کارت و شبای همه‌ی بانک‌هات رو یه جا و امن نگه می‌داری و هر وقت کسی خواست، تو چند ثانیه براش می‌فرستی. اول بگو اسمت چیه:</p>
+          <div class="tour-form"><div class="two"><label class="field"><span>نام</span><input class="input" id="tFirst" autocomplete="off" maxlength="30"></label>
+          <label class="field"><span>نام خانوادگی</span><input class="input" id="tLast" autocomplete="off" maxlength="40"></label></div></div></div>`
+      : `<div class="tour-step"><div class="tour-art">${st.art()}</div><h2>${esc(st.t)}</h2><p>${esc(st.d)}</p></div>`;
+    B.innerHTML = `<div class="tour-stage">${inner}
+      <div class="t-dots">${steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="t-btns">${i > 0 && steps[i - 1].kind !== 'welcome' ? '<button class="btn glass-btn" type="button" data-prev>قبلی</button>' : ''}
+      <button class="btn btn-primary" type="button" data-next>${welcome ? 'ادامه' : last ? 'شروع کنیم' : 'بعدی'}</button></div>
+      ${last || welcome ? '' : '<button class="linkbtn t-skip" type="button" data-skip>رد کردن آموزش</button>'}</div>`;
+    if (welcome) { $('#tFirst', B).value = S.profile.first || ''; $('#tLast', B).value = S.profile.last || ''; }
+    const prev = $('[data-prev]', B); if (prev) prev.addEventListener('click', () => { i--; draw(); });
+    const skip = $('[data-skip]', B); if (skip) skip.addEventListener('click', finish);
+    $('[data-next]', B).addEventListener('click', async () => {
+      if (welcome) {
+        const first = $('#tFirst', B).value.trim(), last2 = $('#tLast', B).value.trim();
+        if (!first) { $('#tFirst', B).classList.add('bad'); return toast('نامت رو بنویس'); }
+        if (!last2) { $('#tLast', B).classList.add('bad'); return toast('نام خانوادگیت رو بنویس'); }
+        S.profile = { ...S.profile, first, last: last2 }; await persist(); refreshAfterProfile();
+        toast(`خوش اومدی ${first}`);
+      }
+      if (last) return finish();
+      i++; draw();
+    });
+  };
+  draw(); openLayer('layerTour');
 }
 
 /* ================= جابه‌جایی بین نماها ================= */
@@ -802,8 +913,8 @@ function switchView(v) {
   $$('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + v));
   $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === v));
   $('#tbTitle').textContent = v === 'cards' ? 'بانکدونی' : 'تنظیمات';
-  if (v === 'settings') { renderSettings(); $('#tbSub').textContent = ''; showSectionTip('settings'); }
-  else if (S.key) { $('#tbSub').textContent = S.cards.length ? `${faD(S.cards.length)} کارت ذخیره شده` : 'کارتی ذخیره نشده'; showSectionTip('cards'); }
+  if (v === 'settings') { renderSettings(); $('#tbSub').textContent = ''; }
+  else if (S.key) { $('#tbSub').textContent = subText(); }
 }
 
 /* ================= راه‌اندازی ================= */
@@ -816,14 +927,14 @@ function init() {
   $$('.tic').forEach(x => x.innerHTML = ic(x.dataset.ic, 24));
   $$('.tab').forEach(t => t.addEventListener('click', () => switchView(t.dataset.view)));
   $('#fab').addEventListener('click', () => openAdd());
-  $('#lockNow').addEventListener('click', lockNow);
+  $('#lockNow').addEventListener('click', () => lockNow(false));
   $('#search').addEventListener('input', e => { S.query = e.target.value; renderCards(); });
-  $('#biometricUnlock').addEventListener('click', biometricUnlock);
   $('#forgot').addEventListener('click', () => confirmBox({
     title: 'رمز رو فراموش کردی؟', text: 'رمز قابل بازیابی نیست. برای شروع دوباره باید همه‌ی اطلاعات ذخیره‌شده پاک بشه.', img: IMGS.red, yes: 'پاک کردن و شروع دوباره', danger: true,
-    onYes: () => { localStorage.removeItem(VK); localStorage.removeItem(FK); showLock(); }
+    onYes: () => { localStorage.removeItem(VK); localStorage.removeItem(FK); dropBio(); showLock(); }
   }));
-  showLock();
+  const bb = $('#bioBtn'); bb.innerHTML = `${ic('finger', 22)}<span>ورود با اثر انگشت</span>`; bb.addEventListener('click', tryBio);
+  showLock(true);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();

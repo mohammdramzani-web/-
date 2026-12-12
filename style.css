@@ -265,156 +265,73 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
   .topbar,.tabbar{inset-inline:0}
   .panel{max-width:520px;margin-inline:auto}
 }
-.bd-scanner {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 16px;
-  padding: 12px;
-  margin-bottom: 14px;
-  background: rgba(255, 255, 255, 0.06);
-}
 
-.bd-scanner-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  font-size: 13px;
-}
+/* ---------- جستجوی چسبان ---------- */
+.search-wrap{position:sticky;top:calc(var(--safe-t) + 76px);z-index:5;padding:4px 16px 14px}
+.search-wrap .search{height:44px;font-size:.95em}
+.res-count{font-size:.78em;color:var(--ink2);margin:-6px 26px 12px}
 
-.bd-scanner-head small {
-  opacity: 0.75;
-  font-size: 11px;
-}
+/* ---------- پروفایل ---------- */
+.avatar{--s:64px;width:var(--s);height:var(--s);border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;font-weight:800;font-size:calc(var(--s)*.36);color:var(--navy);
+  background:radial-gradient(circle at 32% 24%,#FFF4B0,var(--accent) 50%,var(--accent2));border:2px solid rgba(255,255,255,.85);
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.8),0 10px 20px -8px rgba(0,26,90,.55)}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.prof-card{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:28px;margin-bottom:20px;width:100%;text-align:start;transition:transform .35s var(--spring)}
+.prof-card:active{transform:scale(.98)}
+.prof-card .nm{font-weight:800;font-size:1.1em;line-height:1.5}
+.prof-card .sub{font-size:.82em;color:var(--ink2);line-height:1.5}
+.prof-card .chev{margin-inline-start:auto;color:var(--ink2)}
+.av-edit{position:relative;display:block;margin:0 auto 18px;width:112px;height:112px}
+.av-edit .avatar{--s:112px}
+.av-edit .cam{position:absolute;bottom:-2px;inset-inline-end:-2px;width:40px;height:40px}
+.link-danger{color:#FFB4BB;font-size:.88em;padding:8px 12px;display:block;margin:-8px auto 10px;text-decoration:underline;text-underline-offset:4px}
+textarea.input{height:auto;min-height:96px;padding:12px 16px;resize:none;line-height:1.9;display:block}
 
-.bd-scanner-btns {
-  display: flex;
-  gap: 8px;
-}
+/* ---------- پشتیبانی ---------- */
+a.setrow{color:inherit;text-decoration:none}
+.sup-v{font-weight:800;direction:ltr;letter-spacing:.03em;font-size:1.02em}
+.sup-l{color:var(--ink2);font-weight:500}
+.studio{margin-top:14px;font-weight:600;color:var(--ink)}
+.studio b{color:#FF5A52;font-weight:800;letter-spacing:.14em;text-shadow:0 1px 8px rgba(110,0,0,.35)}
 
-.bd-btn {
-  border: 0;
-  border-radius: 12px;
-  padding: 10px 12px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-  cursor: pointer;
-  text-align: center;
-}
+/* ---------- خوش‌آمدگویی و آموزش ---------- */
+.layer.full .scrim{background:rgba(5,26,86,.66)}
+.tour{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(var(--safe-t) + 18px) 22px calc(var(--safe-b) + 22px);overflow-y:auto;opacity:0;transform:scale(.96);transition:opacity .45s var(--ease),transform .55s var(--ease)}
+.layer.full.open .tour{opacity:1;transform:none}
+.tour-stage{width:100%;max-width:350px;margin:auto 0}
+.tour-step{animation:stepIn .6s var(--ease) both}
+@keyframes stepIn{from{opacity:0;transform:translateX(-28px) scale(.97)}}
+.tour-art{min-height:176px;display:grid;place-items:center;width:100%;margin-bottom:16px;perspective:900px}
+.tour-art .bcard{width:100%;max-width:290px;cursor:default;pointer-events:none}
+.tour-art .sharebar,.tour-art .search{width:100%}
+.tour-art .search{height:48px}
+.t-ic{width:108px;height:108px;border-radius:36px;display:grid;place-items:center;animation:float 5s ease-in-out infinite}
+.t-logo{width:104px;height:auto;filter:drop-shadow(0 16px 18px rgba(0,30,110,.5));animation:float 5s ease-in-out infinite}
+.tour h2{font-size:1.5em;font-weight:800;margin-bottom:8px;line-height:1.5}
+.tour p{color:var(--ink2);line-height:1.95;max-width:320px;margin:0 auto}
+.tour-form{text-align:start;margin-top:18px}
+.tour-form .field>span{color:var(--ink2)}
+.t-dots{display:flex;gap:7px;justify-content:center;margin:22px 0 18px}
+.t-dots i{width:8px;height:8px;border-radius:4px;background:rgba(255,255,255,.4);transition:width .45s var(--spring),background .3s}
+.t-dots i.on{width:26px;background:var(--accent)}
+.t-btns{display:flex;gap:10px;width:100%}
+.t-btns .btn{flex:1}
+.t-skip{margin-top:6px}
 
-.bd-btn-cam,
-.bd-btn-gal {
-  flex: 1;
-  background: #1982ff;
-}
-
-.bd-btn-gal {
-  background: rgba(25, 130, 255, 0.28);
-}
-
-.bd-scanner-stage {
-  margin-top: 10px;
-}
-
-#bdCanvas {
-  width: 100%;
-  max-height: 180px;
-  object-fit: contain;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.35);
-}
-
-.bd-scanner-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-#bdDigitsInput {
-  flex: 1;
-  min-width: 0;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.25);
-  color: #fff;
-  padding: 9px 10px;
-  direction: ltr;
-  text-align: center;
-  letter-spacing: 1.5px;
-}
-
-.bd-btn-apply {
-  background: #16a34a;
-  white-space: nowrap;
-}
-
-.bd-scanner-status {
-  margin: 6px 0 0;
-  font-size: 12px;
-  opacity: 0.85;
-}
-.bd-crop-wrap {
-  position: relative;
-  overflow: hidden;
-  border-radius: 10px;
-}
-
-.bd-crop-band {
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  border: 2px solid #22c55e;
-  border-radius: 8px;
-  background: rgba(34, 197, 94, 0.12);
-  pointer-events: none;
-}
-
-.bd-range-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 8px;
-  font-size: 12px;
-}
-
-.bd-range-row input[type="range"] {
-  flex: 1;
-}
-
-
-/* ---------- پروفایل، پشتیبانی و برند ---------- */
-.profile-group{padding:14px 16px}
-.profile-field{display:flex;flex-direction:column;gap:5px;padding:9px 0;color:var(--ink2);font-size:13px}
-.profile-field input{width:100%;border:1px solid rgba(255,255,255,.25);border-radius:13px;padding:11px 13px;background:rgba(4,24,70,.20);color:#fff;outline:none;user-select:text}
-.profile-field input::placeholder{color:rgba(255,255,255,.48)}
-.profile-save{width:100%;margin-top:10px;padding:11px 16px;border-radius:14px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.42);font-weight:700;color:#fff}
-.support-group{padding:4px 16px}
-.support-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.16)}
-.support-row:last-child{border-bottom:0}
-.support-row span{color:var(--ink2)}
-.support-row strong{direction:ltr;font-weight:700}
-.hertbom-watermark{margin-top:15px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);font-size:11px;letter-spacing:.2px;color:rgba(255,255,255,.68)}
-.hertbom-watermark b{color:#fff;letter-spacing:1.5px}
-.biometric-unlock{display:block;margin:12px auto 0;padding:10px 18px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:13px}
-
-
-/* راهنمای بخش‌ها و فرم اجباری تکمیل پروفایل */
-.section-tip{display:flex;align-items:flex-start;gap:10px;margin:12px 14px;padding:12px;border-radius:16px;color:#fff}
-.section-tip .tip-icon{flex:0 0 23px;height:23px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);font-weight:800}
-.section-tip b{font-size:12px}
-.section-tip p{font-size:11px;line-height:1.8;margin:3px 0 0;color:rgba(255,255,255,.78)}
-.section-tip button{border:0;background:transparent;color:#fff;font-size:21px;padding:0 4px}
-.profile-onboarding{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(2,8,25,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.profile-onboarding-card{width:min(100%,390px);padding:24px 20px;border-radius:24px;color:#fff;box-shadow:0 22px 70px rgba(0,0,0,.35)}
-.profile-onboarding-mark{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.18);font-size:22px}
-.profile-onboarding-card h2{font-size:19px;margin:15px 0 5px}
-.profile-onboarding-card>p{font-size:12px;line-height:1.9;color:rgba(255,255,255,.76);margin:0 0 14px}
-.profile-onboarding-card label{display:block;font-size:12px;margin:11px 0;color:rgba(255,255,255,.86)}
-.profile-onboarding-card input{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(4,24,70,.25);color:#fff;outline:none;user-select:text}
-.profile-onboarding-card input::placeholder{color:rgba(255,255,255,.48)}
-.profile-onboarding-card>button{width:100%;padding:12px;border:0;border-radius:13px;background:#fff;color:#142b58;font-weight:800;margin-top:10px}
-.profile-onboarding-card small{display:block;text-align:center;margin-top:12px;font-size:10px;color:rgba(255,255,255,.58)}
-.profile-onboarding-error{min-height:17px;color:#ffd1d1;font-size:11px}
+/* ---------- اسکن کارت ---------- */
+.scan-btn{width:100%;margin:0 0 16px;height:50px}
+.spin{width:52px;height:52px;border-radius:50%;border:5px solid rgba(255,255,255,.28);border-top-color:var(--accent);animation:spin 1s linear infinite;margin:18px auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.scan-center{text-align:center;padding:4px 6px 6px}
+.scan-center h2{font-size:1.2em;font-weight:800;margin:0 0 6px}
+.scan-center p{color:var(--ink2);line-height:1.9}
+.scan-prev{margin:8px 0 6px}
+.scan-prev img{width:100%;display:block;border-radius:16px;border:1px solid rgba(255,255,255,.4);box-shadow:0 10px 24px -10px rgba(0,20,80,.6)}
+.scan-num{font-size:calc(1.6em*var(--fs));font-weight:800;letter-spacing:.08em;direction:ltr;text-align:center;margin:14px 0 8px;font-variant-numeric:tabular-nums}
+.scan-num b{font-weight:800}
+.scan-num b.chg{color:var(--accent);text-decoration:underline;text-underline-offset:6px}
+.tips{margin:10px 0 0;padding:0;list-style:none;text-align:start;font-size:.9em;color:var(--ink2);line-height:1.9}
+.tips li{padding-inline-start:20px;position:relative}
+.tips li::before{content:"";position:absolute;inset-inline-start:2px;top:.8em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.fp-btn{display:inline-flex;align-items:center;gap:8px;margin-top:6px}
+.t-logo{box-sizing:content-box;padding:30px;width:104px;background:radial-gradient(circle,rgba(255,255,255,.5),transparent 68%)}
