@@ -219,6 +219,7 @@ function showLock() {
   document.body.dataset.state = 'lock';
   activePad = lockPad;
   lockMode = localStorage.getItem(VK) ? 'unlock' : 'setup1';
+  $('#biometricUnlock').hidden = !(localStorage.getItem('bankdooni.bio') && lockMode === 'unlock');
   tmpPin = ''; lockPad.clear(); setLockTexts();
   if (getFails().until > Date.now()) startLockout();
 }
@@ -229,7 +230,7 @@ async function onLockPin(pin) {
     if (pin !== tmpPin) { lockPad.shake(); lockPad.clear(); lockMode = 'setup1'; tmpPin = ''; setLockTexts(); lockMsg.textContent = 'دو رمز یکی نبودن. دوباره از اول انتخاب کن.'; return; }
     const salt = crypto.getRandomValues(new Uint8Array(16));
     S.salt = b64(salt); S.key = await deriveKey(pin, salt); S.cards = [];
-    await persist(); enterApp(true); return;
+    await persist(); enterApp(true); showRequiredProfile(); showSectionTip('cards'); return;
   }
   const f = getFails();
   if (f.until > Date.now()) return;
@@ -238,7 +239,7 @@ async function onLockPin(pin) {
     const key = await deriveKey(pin, unb64(v.salt));
     const data = await unseal(key, v);
     S.key = key; S.salt = v.salt; S.cards = data.cards || [];
-    setFails({ n: 0, until: 0 }); enterApp(true);
+    setFails({ n: 0, until: 0 }); enterApp(true); showRequiredProfile(); showSectionTip('cards');
   } catch (e) {
     f.n++;
     if (f.n >= 5) f.until = Date.now() + Math.min(600, 30 * (f.n - 4)) * 1000;
@@ -569,6 +570,150 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 const THEMES = [['ocean', 'اقیانوسی', 'linear-gradient(135deg,#62B8FF,#0A47C9)'], ['violet', 'بنفش', 'linear-gradient(135deg,#C39BFF,#4727C9)'], ['emerald', 'زمردی', 'linear-gradient(135deg,#6EF0CF,#04694B)'], ['sunset', 'غروب', 'linear-gradient(135deg,#FFC36B,#D93A78)'], ['graphite', 'گرافیتی', 'linear-gradient(135deg,#7C8CB0,#171B26)']];
 function seg(name, opts, cur) { return `<div class="seg" data-seg="${name}">${opts.map(o => `<button type="button" data-v="${o[0]}" class="${String(cur) === String(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`; }
 function sw(name, on) { return `<button class="switch ${on ? 'on' : ''}" type="button" role="switch" aria-checked="${on}" data-sw="${name}"></button>`; }
+
+const PROFILE_KEY = 'bankdooni.profile';
+const BIO_KEY = 'bankdooni.bio';
+function readProfile() {
+  try { return Object.assign({ firstName: '', lastName: '', phone: '' }, JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}')); }
+  catch (_) { return { firstName: '', lastName: '', phone: '' }; }
+}
+function showRequiredProfile() {
+  if (readProfile().firstName && readProfile().lastName && readProfile().phone) return;
+  const layer = document.createElement('div');
+  layer.className = 'profile-onboarding';
+  layer.innerHTML = `<div class="profile-onboarding-card glass">
+    <div class="profile-onboarding-mark">✦</div>
+    <h2>تکمیل اطلاعات کاربری</h2>
+    <p>برای استفاده از نسخه جدید بانکدونی، لطفاً اطلاعات زیر را تکمیل کنید.</p>
+    <label>نام<input id="onboardFirst" maxlength="40" autocomplete="given-name" placeholder="نام شما"></label>
+    <label>نام خانوادگی<input id="onboardLast" maxlength="50" autocomplete="family-name" placeholder="نام خانوادگی شما"></label>
+    <label>شماره تماس<input id="onboardPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="شماره تماس"></label>
+    <div class="profile-onboarding-error" id="onboardError"></div>
+    <button type="button" id="onboardSave">ذخیره و ادامه</button>
+    <small>اطلاعات در حافظه همین دستگاه ذخیره می‌شود.</small>
+  </div>`;
+  document.body.appendChild(layer);
+  const current = readProfile();
+  $('#onboardFirst', layer).value = current.firstName;
+  $('#onboardLast', layer).value = current.lastName;
+  $('#onboardPhone', layer).value = current.phone;
+  $('#onboardSave', layer).addEventListener('click', () => {
+    const profile = {
+      firstName: $('#onboardFirst', layer).value.trim(),
+      lastName: $('#onboardLast', layer).value.trim(),
+      phone: $('#onboardPhone', layer).value.trim()
+    };
+    if (!profile.firstName || !profile.lastName || !profile.phone) {
+      $('#onboardError', layer).textContent = 'لطفاً هر سه فیلد را تکمیل کنید.';
+      return;
+    }
+    if (!/^[0-9۰-۹+\-\s()]{8,20}$/.test(profile.phone)) {
+      $('#onboardError', layer).textContent = 'شماره تماس را صحیح وارد کنید.';
+      return;
+    }
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    layer.remove();
+    toast('اطلاعات کاربری ذخیره شد.');
+    if (S.view === 'settings') renderSettings();
+  });
+}
+function showSectionTip(view) {
+  const key = 'bankdooni.tip.' + view;
+  if (localStorage.getItem(key)) return;
+  const host = view === 'cards' ? $('#cardList') : $('#view-settings');
+  if (!host) return;
+  const tip = document.createElement('div');
+  tip.className = 'section-tip glass';
+  tip.innerHTML = view === 'cards'
+    ? `<span class="tip-icon">i</span><div><b>راهنمای بخش کارت‌ها</b><p>برای افزودن کارت بانکی، دکمه + پایین صفحه را بزنید. با لمس هر کارت می‌توانید جزئیات و گزینه‌های آن را ببینید.</p></div><button type="button" aria-label="بستن">×</button>`
+    : `<span class="tip-icon">i</span><div><b>راهنمای تنظیمات</b><p>در این بخش می‌توانید پروفایل، ورود اثر انگشت، ظاهر برنامه و راه‌های ارتباط با پشتیبانی را مدیریت کنید.</p></div><button type="button" aria-label="بستن">×</button>`;
+  tip.querySelector('button').addEventListener('click', () => { localStorage.setItem(key, '1'); tip.remove(); });
+  host.prepend(tip);
+}
+function b64url(bytes) {
+  return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+function fromB64url(value) {
+  const s = value.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+}
+function randomBytes(n = 32) { return crypto.getRandomValues(new Uint8Array(n)); }
+async function prfKey(credential, salt) {
+  const assertion = await navigator.credentials.get({
+    publicKey: {
+      challenge: randomBytes(32),
+      timeout: 60000,
+      userVerification: 'required',
+      allowCredentials: [{ type: 'public-key', id: fromB64url(credential) }],
+      extensions: { prf: { eval: { first: salt } } }
+    }
+  });
+  const ext = assertion.getClientExtensionResults();
+  const output = ext && ext.prf && ext.prf.results && ext.prf.results.first;
+  if (!output) throw new Error('PRF_UNAVAILABLE');
+  return crypto.subtle.importKey('raw', output, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+async function enableBiometric() {
+  if (!window.PublicKeyCredential || !navigator.credentials || !window.isSecureContext) {
+    toast('ورود بیومتریک در این مرورگر یا آدرس پشتیبانی نمی‌شه؛ HTTPS لازمه.'); return;
+  }
+  const pin = prompt('برای فعال‌سازی اثر انگشت، رمز فعلی برنامه رو وارد کن:');
+  if (!pin) return;
+  try {
+    const vault = JSON.parse(localStorage.getItem(VK) || '{}');
+    const checkKey = await deriveKey(pin, unb64(vault.salt));
+    await unseal(checkKey, vault);
+  } catch (_) { toast('رمز ورود اشتباهه.'); return; }
+
+  try {
+    const userId = randomBytes(16);
+    const created = await navigator.credentials.create({
+      publicKey: {
+        challenge: randomBytes(32),
+        rp: { name: 'بانکدونی', id: location.hostname },
+        user: { id: userId, name: 'bankdooni-user', displayName: 'کاربر بانکدونی' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        timeout: 60000,
+        attestation: 'none',
+        extensions: { prf: {} }
+      }
+    });
+    const credentialId = b64url(created.rawId);
+    const salt = randomBytes(32);
+    const key = await prfKey(credentialId, salt);
+    const iv = randomBytes(12);
+    const encryptedPin = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(pin));
+    localStorage.setItem(BIO_KEY, JSON.stringify({
+      credential: credentialId, salt: b64(salt), iv: b64(iv), pin: b64(new Uint8Array(encryptedPin))
+    }));
+    renderSettings();
+    toast('ورود با اثر انگشت فعال شد.');
+  } catch (err) {
+    console.error(err);
+    toast(err && err.message === 'PRF_UNAVAILABLE'
+      ? 'این گوشی یا مرورگر قابلیت امن PRF را پشتیبانی نمی‌کنه.'
+      : 'فعال‌سازی اثر انگشت انجام نشد یا لغو شد.');
+  }
+}
+async function biometricUnlock() {
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(BIO_KEY) || 'null'); } catch (_) { return null; } })();
+  if (!saved) { toast('ورود با اثر انگشت فعال نیست.'); return; }
+  try {
+    const key = await prfKey(saved.credential, unb64(saved.salt));
+    const pinBytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(saved.iv) }, key, unb64(saved.pin));
+    await onLockPin(dec.decode(pinBytes));
+  } catch (err) {
+    console.error(err);
+    toast('احراز هویت اثر انگشت انجام نشد؛ با رمز وارد شو.');
+  }
+}
+function disableBiometric() {
+  localStorage.removeItem(BIO_KEY);
+  renderSettings();
+  toast('ورود با اثر انگشت غیرفعال شد.');
+}
+
 function renderSettings() {
   const s = S.set, v = $('#view-settings'), top = v.scrollTop;
   v.innerHTML = `<div class="set-wrap">
@@ -581,11 +726,20 @@ function renderSettings() {
       <div class="setrow"><div><div class="t">انیمیشن‌ها</div><div class="s">حرکت‌های نرم و پس‌زمینه‌ی متحرک</div></div>${sw('motion', s.motion)}</div>
       <div class="setrow"><div><div class="t">کارت سه‌بعدی</div><div class="s">با لمس کارت، کج می‌شه و برق می‌زنه</div></div>${sw('tilt', s.tilt)}</div>
     </div>
+    <div class="g-title">پروفایل کاربری</div>
+    <div class="group glass profile-group">
+      <label class="profile-field"><span>نام</span><input id="profileFirstName" type="text" maxlength="40" autocomplete="given-name" placeholder="نام" value="${esc(readProfile().firstName)}"></label>
+      <label class="profile-field"><span>نام خانوادگی</span><input id="profileLastName" type="text" maxlength="50" autocomplete="family-name" placeholder="نام خانوادگی" value="${esc(readProfile().lastName)}"></label>
+      <label class="profile-field"><span>شماره تماس</span><input id="profilePhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="شماره تماس" value="${esc(readProfile().phone)}"></label>
+      <button class="profile-save" type="button" data-act="profileSave">ذخیره پروفایل</button>
+    </div>
     <div class="g-title">امنیت</div>
     <div class="group glass">
       <div class="setrow"><div><div class="t">مخفی کردن شماره در لیست</div><div class="s">وسط شماره کارت ستاره نشون داده می‌شه</div></div>${sw('mask', s.mask)}</div>
       <div class="setrow col"><div class="t">قفل خودکار بعد از خروج</div>${seg('autolock', [[0, 'فوری'], [30, '۳۰ ثانیه'], [60, '۱ دقیقه'], [300, '۵ دقیقه']], s.autolock)}</div>
       <button class="setrow btnrow" type="button" data-act="pin"><div><div class="t">تغییر رمز ورود</div></div>${ic('lock', 22)}</button>
+      <button class="setrow btnrow" type="button" data-act="biometric"><div><div class="t">${localStorage.getItem(BIO_KEY) ? 'تنظیم مجدد اثر انگشت' : 'فعال‌سازی ورود با اثر انگشت'}</div><div class="s">استفاده از حسگر بیومتریک گوشی</div></div>${ic('shield', 22)}</button>
+      ${localStorage.getItem(BIO_KEY) ? `<button class="setrow btnrow danger" type="button" data-act="biometricOff"><div><div class="t">غیرفعال کردن اثر انگشت</div></div>${ic('x', 22)}</button>` : ''}
       <button class="setrow btnrow" type="button" data-act="lock"><div><div class="t">قفل کردن همین الان</div></div>${ic('shield', 22)}</button>
     </div>
     <div class="g-title">اطلاعات</div>
@@ -595,7 +749,12 @@ function renderSettings() {
       ${deferredInstall ? `<button class="setrow btnrow" type="button" data-act="install"><div><div class="t">نصب روی صفحه‌ی گوشی</div></div>${ic('phone', 22)}</button>` : ''}
       <button class="setrow btnrow danger" type="button" data-act="wipe"><div><div class="t">پاک کردن همه‌ی اطلاعات</div><div class="s">کارت‌ها و رمز برای همیشه پاک می‌شن</div></div>${ic('trash', 22)}</button>
     </div>
-    <div class="about"><img src="${(window.IMGS && IMGS.glass) || ''}" alt=""><div>بانکدونی</div><div>اطلاعات فقط رمزگذاری‌شده روی همین گوشی ذخیره می‌شه و جایی فرستاده نمی‌شه.</div></div>
+    <div class="g-title">پشتیبانی</div>
+    <div class="group glass support-group">
+      <a class="support-row" href="https://t.me/ramzanipv" target="_blank" rel="noopener noreferrer"><span>تلگرام</span><strong>@ramzanipv</strong></a>
+      <a class="support-row" href="tel:09028578767"><span>شماره تماس</span><strong dir="ltr">۰۹۰۲۸۵۷۸۷۶۷</strong></a>
+    </div>
+    <div class="about"><img src="${(window.IMGS && IMGS.glass) || ''}" alt=""><div>بانکدونی</div><div>اطلاعات فقط رمزگذاری‌شده روی همین گوشی ذخیره می‌شه و جایی فرستاده نمی‌شه.</div><div class="hertbom-watermark">ساخته شده توسط استدیو <b>HERTBOM</b></div></div>
   </div>`;
   v.scrollTop = top;
 }
@@ -615,6 +774,18 @@ $('#view-settings').addEventListener('input', e => {
 });
 function settingsAction(a) {
   if (a === 'pin') changePin();
+  else if (a === 'biometric') enableBiometric();
+  else if (a === 'biometricOff') disableBiometric();
+  else if (a === 'profileSave') {
+    const profile = {
+      firstName: $('#profileFirstName').value.trim(),
+      lastName: $('#profileLastName').value.trim(),
+      phone: $('#profilePhone').value.trim()
+    };
+    if (!profile.firstName || !profile.lastName || !profile.phone) { toast('لطفاً هر سه فیلد پروفایل رو تکمیل کن.'); return; }
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    toast('پروفایل ذخیره شد.');
+  }
   else if (a === 'lock') lockNow();
   else if (a === 'export') exportBackup();
   else if (a === 'import') $('#fileIn').click();
@@ -631,8 +802,8 @@ function switchView(v) {
   $$('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + v));
   $$('.tab').forEach(x => x.classList.toggle('active', x.dataset.view === v));
   $('#tbTitle').textContent = v === 'cards' ? 'بانکدونی' : 'تنظیمات';
-  if (v === 'settings') { renderSettings(); $('#tbSub').textContent = ''; }
-  else if (S.key) { $('#tbSub').textContent = S.cards.length ? `${faD(S.cards.length)} کارت ذخیره شده` : 'کارتی ذخیره نشده'; }
+  if (v === 'settings') { renderSettings(); $('#tbSub').textContent = ''; showSectionTip('settings'); }
+  else if (S.key) { $('#tbSub').textContent = S.cards.length ? `${faD(S.cards.length)} کارت ذخیره شده` : 'کارتی ذخیره نشده'; showSectionTip('cards'); }
 }
 
 /* ================= راه‌اندازی ================= */
@@ -647,6 +818,7 @@ function init() {
   $('#fab').addEventListener('click', () => openAdd());
   $('#lockNow').addEventListener('click', lockNow);
   $('#search').addEventListener('input', e => { S.query = e.target.value; renderCards(); });
+  $('#biometricUnlock').addEventListener('click', biometricUnlock);
   $('#forgot').addEventListener('click', () => confirmBox({
     title: 'رمز رو فراموش کردی؟', text: 'رمز قابل بازیابی نیست. برای شروع دوباره باید همه‌ی اطلاعات ذخیره‌شده پاک بشه.', img: IMGS.red, yes: 'پاک کردن و شروع دوباره', danger: true,
     onYes: () => { localStorage.removeItem(VK); localStorage.removeItem(FK); showLock(); }

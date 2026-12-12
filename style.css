@@ -383,3 +383,38 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
 .bd-range-row input[type="range"] {
   flex: 1;
 }
+
+
+/* ---------- پروفایل، پشتیبانی و برند ---------- */
+.profile-group{padding:14px 16px}
+.profile-field{display:flex;flex-direction:column;gap:5px;padding:9px 0;color:var(--ink2);font-size:13px}
+.profile-field input{width:100%;border:1px solid rgba(255,255,255,.25);border-radius:13px;padding:11px 13px;background:rgba(4,24,70,.20);color:#fff;outline:none;user-select:text}
+.profile-field input::placeholder{color:rgba(255,255,255,.48)}
+.profile-save{width:100%;margin-top:10px;padding:11px 16px;border-radius:14px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.42);font-weight:700;color:#fff}
+.support-group{padding:4px 16px}
+.support-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.16)}
+.support-row:last-child{border-bottom:0}
+.support-row span{color:var(--ink2)}
+.support-row strong{direction:ltr;font-weight:700}
+.hertbom-watermark{margin-top:15px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);font-size:11px;letter-spacing:.2px;color:rgba(255,255,255,.68)}
+.hertbom-watermark b{color:#fff;letter-spacing:1.5px}
+.biometric-unlock{display:block;margin:12px auto 0;padding:10px 18px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:13px}
+
+
+/* راهنمای بخش‌ها و فرم اجباری تکمیل پروفایل */
+.section-tip{display:flex;align-items:flex-start;gap:10px;margin:12px 14px;padding:12px;border-radius:16px;color:#fff}
+.section-tip .tip-icon{flex:0 0 23px;height:23px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);font-weight:800}
+.section-tip b{font-size:12px}
+.section-tip p{font-size:11px;line-height:1.8;margin:3px 0 0;color:rgba(255,255,255,.78)}
+.section-tip button{border:0;background:transparent;color:#fff;font-size:21px;padding:0 4px}
+.profile-onboarding{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(2,8,25,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.profile-onboarding-card{width:min(100%,390px);padding:24px 20px;border-radius:24px;color:#fff;box-shadow:0 22px 70px rgba(0,0,0,.35)}
+.profile-onboarding-mark{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.18);font-size:22px}
+.profile-onboarding-card h2{font-size:19px;margin:15px 0 5px}
+.profile-onboarding-card>p{font-size:12px;line-height:1.9;color:rgba(255,255,255,.76);margin:0 0 14px}
+.profile-onboarding-card label{display:block;font-size:12px;margin:11px 0;color:rgba(255,255,255,.86)}
+.profile-onboarding-card input{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(4,24,70,.25);color:#fff;outline:none;user-select:text}
+.profile-onboarding-card input::placeholder{color:rgba(255,255,255,.48)}
+.profile-onboarding-card>button{width:100%;padding:12px;border:0;border-radius:13px;background:#fff;color:#142b58;font-weight:800;margin-top:10px}
+.profile-onboarding-card small{display:block;text-align:center;margin-top:12px;font-size:10px;color:rgba(255,255,255,.58)}
+.profile-onboarding-error{min-height:17px;color:#ffd1d1;font-size:11px}
