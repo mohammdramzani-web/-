@@ -1,4 +1,4 @@
-const CACHE = 'bankdooni-v3';
+const CACHE = 'bankdooni-v4';
 const FILES = ['./', 'index.html', 'style.css', 'fonts.css', 'app.js', 'banks.js', 'logos.js', 'imgs.js', 'ocr.js', 'ocr-worker.js', 'ocr-model.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {

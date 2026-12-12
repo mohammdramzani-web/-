@@ -86,7 +86,7 @@ body[data-state=lock] #home,body[data-state=lock] #home *,body[data-state=app] #
 .topbar .ico{width:40px;height:40px}
 
 /* ---------- نماها ---------- */
-.view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:calc(var(--safe-t) + 86px) 0 calc(var(--safe-b) + 124px);opacity:0;pointer-events:none;transform:translateY(14px) scale(.985);transition:opacity .45s var(--ease),transform .55s var(--ease);-webkit-overflow-scrolling:touch}
+.view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 0 calc(var(--safe-b) + 124px);opacity:0;pointer-events:none;transform:translateY(14px) scale(.985);transition:opacity .45s var(--ease),transform .55s var(--ease);-webkit-overflow-scrolling:touch}
 .view.active{opacity:1;pointer-events:auto;transform:none}
 .view::-webkit-scrollbar{display:none}
 
@@ -335,3 +335,28 @@ a.setrow{color:inherit;text-decoration:none}
 .tips li::before{content:"";position:absolute;inset-inline-start:2px;top:.8em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .fp-btn{display:inline-flex;align-items:center;gap:8px;margin-top:6px}
 .t-logo{box-sizing:content-box;padding:30px;width:104px;background:radial-gradient(circle,rgba(255,255,255,.5),transparent 68%)}
+
+/* فاصله‌ی بالای لیست (به‌جای padding تا نوار جستجوی چسبان درست زیر نوار بالا بشینه) */
+.view::before{content:"";display:block;height:calc(var(--safe-t) + 86px)}
+
+/* ---------- دوربین ---------- */
+#layerCam{z-index:70}
+.cam{position:absolute;inset:0;background:#02060f;opacity:0;transition:opacity .35s;overflow:hidden}
+.layer.open .cam{opacity:1}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam-top{position:absolute;z-index:3;top:calc(var(--safe-t) + 14px);inset-inline-start:14px}
+.cam-guide{position:absolute;z-index:2;left:50%;top:44%;width:min(90vw,460px);aspect-ratio:1.586;transform:translate(-50%,-50%);border-radius:22px;border:2px solid rgba(255,255,255,.8);box-shadow:0 0 0 100vmax rgba(0,10,40,.58);pointer-events:none}
+.cam-guide i{position:absolute;width:30px;height:30px;border:4px solid var(--accent);filter:drop-shadow(0 0 6px rgba(255,210,31,.6))}
+.cam-guide i:nth-child(1){top:-3px;left:-3px;border-right:0;border-bottom:0;border-radius:22px 0 0 0}
+.cam-guide i:nth-child(2){top:-3px;right:-3px;border-left:0;border-bottom:0;border-radius:0 22px 0 0}
+.cam-guide i:nth-child(3){bottom:-3px;left:-3px;border-right:0;border-top:0;border-radius:0 0 0 22px}
+.cam-guide i:nth-child(4){bottom:-3px;right:-3px;border-left:0;border-top:0;border-radius:0 0 22px 0}
+.cam-status{position:absolute;z-index:3;left:50%;top:calc(44% + min(90vw,460px)/3.172 + 26px);transform:translateX(-50%);padding:10px 18px;border-radius:22px;max-width:88vw;text-align:center;font-weight:600;font-size:.92em;line-height:1.7}
+.cam-bar{position:absolute;z-index:3;inset-inline:0;bottom:calc(var(--safe-b) + 28px);display:flex;align-items:center;justify-content:space-around;padding:0 34px}
+.cam-shutter{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:radial-gradient(circle at 35% 28%,#fff,#d8e5ff);box-shadow:0 10px 26px rgba(0,0,0,.5);transition:transform .25s var(--spring)}
+.cam-shutter:active{transform:scale(.88)}
+.cam-sp{width:44px}
+.cam-msg{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;text-align:center;background:rgba(3,14,45,.82)}
+.cam-msg h2{font-size:1.2em;font-weight:800}
+.cam-msg p{color:var(--ink2);max-width:310px;line-height:1.9}
+.cam-msg .btn{min-width:230px}

@@ -231,6 +231,7 @@ function startLockout() {
   tick(); lockTimer = setInterval(tick, 1000);
 }
 function showLock(auto) {
+  stopCamera(); $('#camBody').replaceChildren();
   S.key = null; S.cards = []; S.salt = null; S.wrap = null; S.profile = {}; S.meta = {};
   closeAllLayers();
   $('#cardList').replaceChildren(); $('#detailBody').replaceChildren(); $('#addBody').replaceChildren(); $('#shareBody').replaceChildren(); $('#scanBody').replaceChildren(); $('#profileBody').replaceChildren(); $('#tourBody').replaceChildren(); $('#view-settings').replaceChildren();
@@ -279,7 +280,7 @@ function lockNow(auto) { showLock(auto === true); }
 
 let hiddenAt = 0, ignoreUntil = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (document.hidden) { hiddenAt = Date.now(); if (camStream) closeCamera(); return; }
   if (!S.key || !hiddenAt) return;
   if (Date.now() < ignoreUntil) { hiddenAt = 0; return; }
   if (Date.now() - hiddenAt >= S.set.autolock * 1000) lockNow(true);
@@ -317,14 +318,22 @@ async function bioAssert(id, prfSalt) {
 async function enableBio() {
   if (!(await bioSupported())) throw new Error('unsupported');
   const prfSalt = rnd(32);
-  const cred = await navigator.credentials.create({ publicKey: {
-    rp: { name: 'بانکدونی' }, user: { id: rnd(16), name: 'bankdooni', displayName: 'بانکدونی' }, challenge: rnd(32),
-    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
-    timeout: 60000, extensions: { prf: { eval: { first: prfSalt } } } } });
+  const base = () => ({ rp: { name: 'بانکدونی' }, user: { id: rnd(16), name: 'bankdooni', displayName: 'بانکدونی' }, challenge: rnd(32),
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], timeout: 60000 });
+  const cancelled = e => e && (e.name === 'NotAllowedError' || e.name === 'AbortError');
+  let cred;
+  try {
+    cred = await navigator.credentials.create({ publicKey: { ...base(), authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' }, extensions: { prf: { eval: { first: prfSalt } } } } });
+  } catch (e) {
+    if (cancelled(e)) throw e;
+    // بعضی گوشی‌ها درخواست پیشرفته رو نمی‌گیرن؛ با ساده‌ترین حالتش دوباره امتحان می‌کنیم
+    cred = await navigator.credentials.create({ publicKey: { ...base(), authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' } } });
+  }
   const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {}, id = new Uint8Array(cred.rawId);
-  let secret = ext.prf && ext.prf.results && ext.prf.results.first ? new Uint8Array(ext.prf.results.first) : null;
-  if (!secret && ext.prf && ext.prf.enabled) secret = await bioAssert(id, prfSalt);
+  let secret = null;
+  if (ext.prf && (ext.prf.enabled || ext.prf.results)) {
+    try { secret = await bioAssert(id, prfSalt); } catch (e) { if (cancelled(e)) throw e; secret = null; }   // رازِ prf همیشه از یه ورود واقعی گرفته می‌شه تا موقع باز کردن هم همون بیاد
+  }
   const rec = { id: b64(id) };
   if (secret) { rec.mode = 'prf'; rec.salt = b64(prfSalt); rec.wrap = await wrapMaster(await bioPrfKey(secret), S.key); }
   else {
@@ -349,24 +358,24 @@ async function tryBio() {
     S.key = K; S.salt = v.salt; S.wrap = v.wrap; S.cards = data.cards || []; S.profile = data.profile || {}; S.meta = data.meta || {};
     setFails({ n: 0, until: 0 }); enterApp(true);
   } catch (e) {
-    if (!(e && e.name === 'NotAllowedError')) lockMsg.textContent = 'اثر انگشت جواب نداد. با رمز ۴ رقمی وارد شو.';
+    if (!(e && e.name === 'NotAllowedError')) lockMsg.textContent = `اثر انگشت جواب نداد (${(e && (e.name || e.message)) || '?'}). با رمز ۴ رقمی وارد شو یا از تنظیمات یه بار خاموش و روشنش کن.`;
   } finally { bioBusy = false; }
 }
 async function toggleBio() {
   if (getBio()) { dropBio(); renderSettings(); return toast('ورود با اثر انگشت خاموش شد'); }
-  if (!(await bioSupported())) return toast('این گوشی یا مرورگر، ورود با اثر انگشت رو برای برنامه پشتیبانی نمی‌کنه');
+  if (!(await bioSupported())) return toast('گوشی یا مرورگرت ورود با اثر انگشت رو برای برنامه پشتیبانی نمی‌کنه. مطمئن شو توی تنظیمات گوشی اثر انگشت یا قفل صفحه تعریف شده و کروم آپدیته');
   toast('اثر انگشتت رو تایید کن');
   try { await enableBio(); renderSettings(); toast('ورود با اثر انگشت فعال شد'); }
-  catch (e) { dropBio(); renderSettings(); toast(e && e.name === 'NotAllowedError' ? 'لغو شد' : 'فعال نشد. دوباره امتحان کن'); }
+  catch (e) { dropBio(); renderSettings(); toast(e && e.name === 'NotAllowedError' ? 'اثر انگشت تایید نشد یا لغو شد' : `فعال نشد (${(e && (e.name || e.message)) || '?'}). دوباره امتحان کن`); }
 }
 
 /* ================= اسکن شماره کارت ================= */
 let scanCb = null, scanToken = 0;
-$('#scanIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) runScan(f); });
+['scanIn', 'scanCam'].forEach(id => $('#' + id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) runScan(f); }));
 function scanBox(html) {
   const b = $('#scanBody'); b.innerHTML = html;
   $$('[data-close]', b).forEach(x => x.addEventListener('click', () => closeLayer('layerScan')));
-  $$('[data-again]', b).forEach(x => x.addEventListener('click', () => $('#scanIn').click()));
+  $$('[data-again]', b).forEach(x => x.addEventListener('click', () => { closeLayer('layerScan'); openCamera(); }));
 }
 function scanFail(err) {
   scanBox(`<div class="scan-center"><img src="${(window.IMGS && IMGS.red) || ''}" alt="" width="58" style="filter:drop-shadow(0 10px 12px rgba(0,0,0,.35))">
@@ -383,6 +392,88 @@ function scanResult(r) {
     <p class="hint" style="text-align:center">${r.fixed ? 'رقم‌های زرد با کنترل اعتبار شماره‌ی کارت اصلاح شدن. ' : ''}حتماً شماره رو با کارتت مقایسه کن؛ اسکن ممکنه اشتباه کنه.</p>
     <div class="actions"><button class="btn btn-primary" type="button" data-use>${ic('check', 20)}<span>استفاده از شماره</span></button><button class="btn glass-btn" type="button" data-again>عکس دیگه</button></div>`);
   $('[data-use]', $('#scanBody')).addEventListener('click', () => { closeLayer('layerScan'); if (scanCb) scanCb(r.number); toast('شماره وارد شد. یه بار با کارتت مقایسه‌ش کن'); });
+}
+
+/* ---------- دوربین زنده ---------- */
+let camStream = null, camToken = 0, camTimer = null;
+function stopCamera() {
+  camToken++; clearTimeout(camTimer); camTimer = null;
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  const v = $('#camVideo'); if (v) v.srcObject = null;
+}
+function closeCamera() { stopCamera(); closeLayer('layerCam'); }
+const setCamStatus = t => { const e = $('#camStatus'); if (e) e.textContent = t; };
+function grabFrame(v) {
+  const sc = Math.min(1, 1100 / Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth * sc), h = Math.round(v.videoHeight * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, w, h);
+  return { w, h, buf: g.getImageData(0, 0, w, h).data.buffer };
+}
+function camError(e) {
+  const n = (e && e.name) || '';
+  const denied = n === 'NotAllowedError' || n === 'SecurityError';
+  const msg = denied ? 'دسترسی به دوربین داده نشد. توی پنجره‌ی درخواست روی «اجازه» بزن. اگه قبلاً «رد» کردی، از تنظیمات گوشی ← برنامه‌ها ← کروم (یا بانکدونی) ← مجوزها، دوربین رو روشن کن.'
+    : n === 'NotFoundError' ? 'دوربینی روی این گوشی پیدا نشد.' : n === 'NotReadableError' ? 'دوربین دست یه برنامه‌ی دیگه‌ست. اون رو ببند و دوباره امتحان کن.' : `دوربین باز نشد (${n || '?'}).`;
+  const box = document.createElement('div'); box.className = 'cam-msg';
+  box.innerHTML = `<img src="${(window.IMGS && IMGS.red) || ''}" alt="" width="58"><h2>دوربین باز نشد</h2><p>${esc(msg)}</p>
+    <button class="btn btn-primary" type="button" data-retry>${ic('camera', 20)}<span>دوباره امتحان کن</span></button>
+    <button class="btn glass-btn" type="button" data-native>باز کردن دوربین گوشی</button>
+    <button class="btn glass-btn" type="button" data-gal>انتخاب از گالری</button>
+    <button class="linkbtn" type="button" data-x>بستن</button>`;
+  $('#camBody').appendChild(box);
+  $('[data-retry]', box).addEventListener('click', () => { closeCamera(); setTimeout(openCamera, 200); });
+  $('[data-native]', box).addEventListener('click', () => { closeCamera(); $('#scanCam').click(); });
+  $('[data-gal]', box).addEventListener('click', () => { closeCamera(); $('#scanIn').click(); });
+  $('[data-x]', box).addEventListener('click', closeCamera);
+}
+function camFinish(r) { stopCamera(); closeLayer('layerCam'); if (!r || r.none) scanFail(false); else scanResult(r); openLayer('layerScan'); }
+async function camLoop(tk, last, t0) {
+  if (tk !== camToken) return;
+  const v = $('#camVideo');
+  if (!v || !v.videoWidth) { camTimer = setTimeout(() => camLoop(tk, last, t0), 400); return; }
+  let r = null;
+  try { r = await CardOCR.scanPixels(grabFrame(v), { fast: true }); } catch (e) { r = null; }
+  if (tk !== camToken) return;
+  if (r && !r.none) {
+    if (last && last === r.number) return camFinish(r);          // دو خوانش پشت‌سرهم یکی بود: مطمئن‌تر
+    last = r.number; setCamStatus('یه لحظه… در حال تایید شماره');
+  } else {
+    last = null;
+    setCamStatus(Date.now() - t0 > 20000 ? 'نزدیک‌تر بگیر، نور رو بیشتر کن یا دکمه‌ی گرد رو بزن' : 'کارت رو توی کادر بگیر. خودش شماره رو می‌خونه');
+  }
+  camTimer = setTimeout(() => camLoop(tk, last, t0), 200);
+}
+async function camShoot(tk) {
+  if (tk !== camToken) return;
+  clearTimeout(camTimer); const tk2 = ++camToken, v = $('#camVideo');
+  if (!v || !v.videoWidth) return;
+  setCamStatus('در حال خوندن شماره‌ی کارت…');
+  const px = grabFrame(v); v.pause();
+  let r = null;
+  try { r = await CardOCR.scanPixels(px, { fast: false }); } catch (e) { r = null; }
+  if (tk2 !== camToken) return;
+  camFinish(r);
+}
+async function openCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('#scanCam').click();
+  const tk = ++camToken, B = $('#camBody');
+  B.innerHTML = `<video id="camVideo" playsinline muted autoplay></video>
+    <div class="cam-top"><button class="ico glass-btn" type="button" id="camClose" aria-label="بستن">${ic('x', 22)}</button></div>
+    <div class="cam-guide"><i></i><i></i><i></i><i></i></div>
+    <div class="cam-status glass" id="camStatus">در حال باز کردن دوربین…</div>
+    <div class="cam-bar"><button class="ico glass-btn" type="button" id="camGal" aria-label="انتخاب از گالری">${ic('up', 22)}</button><button class="cam-shutter" type="button" id="camShot" aria-label="عکس گرفتن"></button><span class="cam-sp"></span></div>`;
+  $('#camClose').addEventListener('click', closeCamera);
+  $('#camGal').addEventListener('click', () => { closeCamera(); $('#scanIn').click(); });
+  openLayer('layerCam');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    if (tk !== camToken) { stream.getTracks().forEach(t => t.stop()); return; }
+    camStream = stream; const v = $('#camVideo'); v.srcObject = stream; await v.play();
+  } catch (e) { if (tk === camToken) camError(e); return; }
+  CardOCR.warm();
+  setCamStatus('کارت رو توی کادر بگیر. خودش شماره رو می‌خونه');
+  $('#camShot').addEventListener('click', () => camShoot(tk));
+  camLoop(tk, null, Date.now());
 }
 async function runScan(file) {
   const tk = ++scanToken;
@@ -646,7 +737,7 @@ function openAdd(editId) {
   q('[data-close]').addEventListener('click', () => closeLayer('layerAdd'));
   q('#scanBtn').addEventListener('click', () => {
     scanCb = n => { F.number = n; q('#fNum').value = grp(n); q('#fNum').classList.remove('bad'); F.manual = ''; autoBank(); };
-    $('#scanIn').click();
+    openCamera();
   });
   q('#save').addEventListener('click', async () => {
     const bad = (sel, msg) => { q(sel).classList.add('bad'); q(sel).focus(); toast(msg); };

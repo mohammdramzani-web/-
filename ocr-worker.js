@@ -280,13 +280,13 @@ async function scan(msg, onStatus) {
   let best = null;
   try {
     const bases = [], names = [];
-    const c1 = extractProject(cv, bgr, tmp); if (c1) { bases.push(c1); names.push('project'); }
+    const c1 = msg.fast ? null : extractProject(cv, bgr, tmp); if (c1) { bases.push(c1); names.push('project'); }
     const c2 = extractRobust(cv, bgr, tmp); if (c2) { bases.push(c2); names.push('robust'); }
     bases.push(bgr.clone()); names.push('full');
     DBG.push({ found: names.slice(), sizes: bases.map(b => b.cols + 'x' + b.rows) });                       // اگه کارت پیدا نشد یا عکس از قبل بریده شده بود
     const tries = [];
     for (const base of bases) {
-      const rots = [null, cv.ROTATE_180];
+      const rots = msg.fast ? [null] : [null, cv.ROTATE_180];
       if (base.cols < base.rows) rots.push(cv.ROTATE_90_CLOCKWISE, cv.ROTATE_90_COUNTERCLOCKWISE);
       for (const rc of rots) tries.push(rc === null ? base : rotate(cv, base, rc));
     }
@@ -323,6 +323,7 @@ async function scan(msg, onStatus) {
 self.onmessage = async e => {
   const m = e.data;
   try {
+    if (m.type === 'warm') { await loadCV(); return self.postMessage({ type: 'warm', id: m.id }); }
     if (m.type === 'lenet') { BINS = m.bins || []; return self.postMessage({ type: 'lenet', id: m.id, probs: m.x.map(x => lenet(new Float32Array(x))) , dec: decode(m.x.map(x => lenet(new Float32Array(x)))) }); }
     BINS = m.bins || [];
     const r = await scan(m, s => self.postMessage({ type: 'status', id: m.id, s }));

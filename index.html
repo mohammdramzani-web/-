@@ -106,6 +106,9 @@
   <div class="tour" id="tourBody"></div>
 </div>
 
+<!-- دوربین زنده -->
+<div class="layer full" id="layerCam"><div class="cam" id="camBody"></div></div>
+
 <!-- اسکن شماره کارت -->
 <div class="layer top" id="layerScan">
   <div class="scrim" data-close></div>
@@ -128,6 +131,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="scanIn" accept="image/*" hidden>
+<input type="file" id="scanCam" accept="image/*" capture="environment" hidden>
 <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
 
 <script src="banks.js" defer></script>

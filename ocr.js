@@ -31,9 +31,9 @@ async function fileToPixels(file) {
   if (bmp.close) bmp.close();
   return { w, h, buf: g.getImageData(0, 0, w, h).data.buffer };
 }
-async function scan(file, onStatus, debug) {
-  const px = await fileToPixels(file);
-  const m = await call({ type: 'scan', w: px.w, h: px.h, buf: px.buf, debug: !!debug }, [px.buf], onStatus);
+async function scanPixels(px, opts, onStatus) {
+  opts = opts || {};
+  const m = await call({ type: 'scan', w: px.w, h: px.h, buf: px.buf, debug: !!opts.debug, fast: !!opts.fast }, [px.buf], onStatus);
   const r = m.r; if (!r) return null;
   if (r.none) return r;
   const pv = r.preview, c = document.createElement('canvas'); c.width = pv.w; c.height = pv.h;
@@ -41,6 +41,8 @@ async function scan(file, onStatus, debug) {
   r.preview = c.toDataURL('image/jpeg', 0.85);
   return r;
 }
+async function scan(file, onStatus, debug) { return scanPixels(await fileToPixels(file), { debug }, onStatus); }
+const warm = () => call({ type: 'warm' }).catch(() => {});
 async function _model(x) { const m = await call({ type: 'lenet', x }); return m; }
-window.CardOCR = { scan, _model };
+window.CardOCR = { scan, scanPixels, warm, _model };
 })();
