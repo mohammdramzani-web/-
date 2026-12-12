@@ -16,45 +16,6 @@
     );
   }
 
-  function loadScriptFromUrls(urls) {
-    return new Promise((resolve, reject) => {
-      if (window.Tesseract) return resolve(window.Tesseract);
-
-      let idx = 0;
-      const tryNext = () => {
-        if (idx >= urls.length) {
-          reject(new Error('همه لینک‌های کتابخانه OCR مسدود یا ناموفق بودند'));
-          return;
-        }
-        const url = urls[idx++];
-        const s = document.createElement('script');
-        s.src = url;
-        s.async = true;
-        s.onload = () => {
-          if (window.Tesseract) resolve(window.Tesseract);
-          else tryNext();
-        };
-        s.onerror = () => tryNext();
-        document.head.appendChild(s);
-      };
-
-      tryNext();
-    });
-  }
-
-  function extractCardDigits(text) {
-    const clean = (text || '')
-      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
-      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
-
-    const grouped = clean.match(/\b\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4}\b/);
-    if (grouped) return grouped[0].replace(/\D/g, '');
-
-    const allDigits = clean.replace(/\D/g, '');
-    const m16 = allDigits.match(/\d{16}/);
-    return m16 ? m16[0] : allDigits.slice(0, 16);
-  }
-
   function buildScannerUI() {
     if (document.getElementById('bdScannerBox')) return null;
 
@@ -64,7 +25,7 @@
     box.innerHTML = `
       <div class="bd-scanner-head">
         <span>اسکن شماره کارت</span>
-        <small>عکس را نزدیک و صاف بگیرید</small>
+        <small>نوار شماره کارت را در کادر قرار دهید</small>
       </div>
       <div class="bd-scanner-btns">
         <label class="bd-btn bd-btn-cam">
@@ -77,7 +38,14 @@
         </label>
       </div>
       <div id="bdScannerStage" class="bd-scanner-stage" hidden>
-        <canvas id="bdCanvas"></canvas>
+        <div class="bd-crop-wrap">
+          <canvas id="bdCanvas"></canvas>
+          <div id="bdCropBand" class="bd-crop-band" aria-hidden="true"></div>
+        </div>
+        <label class="bd-range-row">
+          <span>موقعیت نوار اعداد</span>
+          <input type="range" id="bdBandPos" min="15" max="75" value="48">
+        </label>
         <div class="bd-scanner-row">
           <input type="text" id="bdDigitsInput" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000">
           <button type="button" id="bdApplyBtn" class="bd-btn bd-btn-apply">انتقال به فرم</button>
@@ -90,56 +58,65 @@
     const galInput = box.querySelector('#bdGalInput');
     const stage = box.querySelector('#bdScannerStage');
     const canvas = box.querySelector('#bdCanvas');
+    const cropBand = box.querySelector('#bdCropBand');
+    const bandPos = box.querySelector('#bdBandPos');
     const digitsInput = box.querySelector('#bdDigitsInput');
     const statusEl = box.querySelector('#bdScannerStatus');
     const applyBtn = box.querySelector('#bdApplyBtn');
+
+    let loadedImg = null;
+
+    function updateBandVisual() {
+      const topPct = Number(bandPos.value || 48);
+      cropBand.style.top = `${topPct}%`;
+      cropBand.style.height = '22%';
+    }
+
+    function renderProcessedImage() {
+      if (!loadedImg) return;
+      const maxW = 1000;
+      const scale = loadedImg.width > maxW ? maxW / loadedImg.width : 1;
+      canvas.width = Math.round(loadedImg.width * scale);
+      canvas.height = Math.round(loadedImg.height * scale);
+
+      const ctx = canvas.getContext('2d');
+      ctx.filter = 'grayscale(100%) contrast(175%) brightness(108%)';
+      ctx.drawImage(loadedImg, 0, 0, canvas.width, canvas.height);
+      updateBandVisual();
+    }
+
+    async function tryNativeDetector() {
+      if (!('BarcodeDetector' in window)) return '';
+      try {
+        const detector = new window.BarcodeDetector();
+        const codes = await detector.detect(canvas);
+        const raw = codes.map((c) => c.rawValue || '').join(' ').replace(/\D/g, '');
+        return raw.length >= 12 ? raw.slice(0, 16) : '';
+      } catch (_) {
+        return '';
+      }
+    }
 
     function handleFile(file) {
       if (!file) return;
       stage.hidden = false;
       digitsInput.value = '';
-      statusEl.textContent = 'در حال آماده‌سازی تصویر کارت...';
+      statusEl.textContent = 'در حال آماده‌سازی تصویر...';
 
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = async () => {
-        try {
-          const maxW = 1100;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
+        loadedImg = img;
+        renderProcessedImage();
+        URL.revokeObjectURL(url);
 
-          const ctx = canvas.getContext('2d');
-          ctx.filter = 'grayscale(100%) contrast(180%) brightness(105%)';
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-          statusEl.textContent = 'در حال بارگذاری موتور تشخیص اعداد...';
-          const Tess = await loadScriptFromUrls([
-            'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
-            'https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'
-          ]);
-
-          statusEl.textContent = 'در حال خواندن ارقام از روی عکس...';
-          const { data } = await Tess.recognize(canvas, 'eng', {
-            tessedit_char_whitelist: '0123456789 '
-          });
-
-          const digits = extractCardDigits(data.text || '');
-          if (digits.length >= 12) {
-            digitsInput.value = formatCardNumber(digits);
-            statusEl.textContent =
-              digits.length === 16
-                ? 'شماره ۱۶ رقمی تشخیص داده شد؛ روی «انتقال به فرم» بزنید.'
-                : `${digits.length} رقم پیدا شد؛ در صورت نیاز کامل کنید.`;
-          } else {
-            statusEl.textContent = 'عددی واضح پیدا نشد؛ عکس نزدیک‌تر بگیرید یا دستی بنویسید.';
-            digitsInput.focus();
-          }
-        } catch (err) {
-          statusEl.textContent = 'موتور تشخیص خودکار باز نشد (احتمالاً محدودیت شبکه یا CSP)؛ شماره را دستی وارد کنید.';
+        const detected = await tryNativeDetector();
+        if (detected) {
+          digitsInput.value = formatCardNumber(detected);
+          statusEl.textContent = 'شماره کارت تشخیص داده شد؛ روی «انتقال به فرم» بزنید.';
+        } else {
+          statusEl.textContent = 'نوار سبز را روی شماره کارت تنظیم کنید و ارقام را وارد یا منتقل کنید.';
           digitsInput.focus();
-        } finally {
-          URL.revokeObjectURL(url);
         }
       };
       img.onerror = () => {
@@ -151,6 +128,7 @@
 
     camInput.addEventListener('change', (e) => handleFile(e.target.files && e.target.files[0]));
     galInput.addEventListener('change', (e) => handleFile(e.target.files && e.target.files[0]));
+    bandPos.addEventListener('input', updateBandVisual);
 
     digitsInput.addEventListener('input', () => {
       digitsInput.value = formatCardNumber(digitsInput.value);
@@ -169,7 +147,7 @@
         target.dispatchEvent(new Event('change', { bubbles: true }));
         statusEl.textContent = 'شماره کارت به فرم منتقل شد.';
       } else {
-        statusEl.textContent = 'فیلد شماره کارت در فرم پیدا نشد؛ کد را دستی وارد کنید.';
+        statusEl.textContent = 'فیلد شماره کارت پیدا نشد؛ کد را دستی وارد کنید.';
       }
     });
 
