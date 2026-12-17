@@ -847,8 +847,8 @@ function renderSettings() {
     </div>
     <div class="g-title">پشتیبانی</div>
     <div class="group glass">
-      <a class="setrow" href="https://t.me/Ramzanipv" target="_blank" rel="noopener noreferrer"><span class="sup-l">تلگرام پشتیبانی</span><span class="sup-v">@Ramzanipv</span></a>
-      <a class="setrow" href="tel:09028578767"><span class="sup-l">شماره تماس</span><span class="sup-v">${faD('09028578767')}</span></a>
+      <a class="setrow" href="https://t.me/hertbom" target="_blank" rel="noopener noreferrer"><span class="sup-l">تلگرام پشتیبانی</span><span class="sup-v">@hertbom</span></a>
+      <a class="setrow" href="tel:09395971608"><span class="sup-l">شماره تماس</span><span class="sup-v">${faD('09395971608')}</span></a>
     </div>
     <div class="about"><img src="${(window.IMGS && IMGS.glass) || ''}" alt=""><div>بانکدونی</div><div>اطلاعات فقط رمزگذاری‌شده روی همین گوشی ذخیره می‌شه و جایی فرستاده نمی‌شه.</div><div class="studio">ساخته شده توسط استودیو <b>HERTBOM</b></div></div>
   </div>`;
